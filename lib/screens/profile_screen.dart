@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/crew.dart';
 import '../models/demo_profile.dart';
 import '../models/place.dart';
+import '../providers/auth_provider.dart';
+import '../providers/saved_picks_provider.dart';
+import '../providers/theme_provider.dart';
+import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -15,11 +20,48 @@ class ProfileScreen extends StatelessWidget {
 
   const ProfileScreen({super.key, this.profile, this.crews = sampleCrews});
 
+  Future<void> _signOut(BuildContext context) async {
+    try {
+      await context.read<AuthService>().signOut();
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AuthService.errorMessage(error))));
+    }
+  }
+
+  Future<void> _changeTheme(BuildContext context, ThemeMode mode) async {
+    try {
+      await context.read<ThemeProvider>().setMode(mode);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the theme. Try again.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final demo = profile;
-    final savedSpots = demo?.savedSpots ?? samplePicks;
+    final user = demo == null ? context.watch<AuthProvider>().user : null;
+    final theme = demo == null ? context.watch<ThemeProvider>() : null;
+    final name =
+        demo?.name ?? user?.displayName ?? user?.email ?? 'Your profile';
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first)
+        .join()
+        .toUpperCase();
+    final savedPicks = demo == null
+        ? context.watch<SavedPicksProvider>()
+        : null;
+    final savedSpots =
+        demo?.savedSpots ?? savedPicks?.places ?? const <Place>[];
     final visibleCrews = demo?.crews ?? crews;
     final savedPreview = savedSpots.take(3).toList();
 
@@ -34,13 +76,34 @@ class ProfileScreen extends StatelessWidget {
                     ? MainAxisAlignment.end
                     : MainAxisAlignment.start,
                 children: [
-                  if (demo == null)
+                  if (theme != null) ...[
+                    PopupMenuButton<ThemeMode>(
+                      tooltip: 'Theme',
+                      icon: const Icon(Icons.brightness_6_outlined),
+                      enabled: !theme.isSaving,
+                      initialValue: theme.mode,
+                      onSelected: (mode) => _changeTheme(context, mode),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: ThemeMode.system,
+                          child: Text('System'),
+                        ),
+                        PopupMenuItem(
+                          value: ThemeMode.light,
+                          child: Text('Light'),
+                        ),
+                        PopupMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text('Dark'),
+                        ),
+                      ],
+                    ),
                     IconButton(
-                      tooltip: 'Log in',
-                      icon: const Icon(Icons.menu),
-                      onPressed: () => Navigator.pushNamed(context, '/login'),
-                    )
-                  else
+                      tooltip: 'Log out',
+                      icon: const Icon(Icons.logout),
+                      onPressed: () => _signOut(context),
+                    ),
+                  ] else
                     const BackButton(),
                 ],
               ),
@@ -63,13 +126,13 @@ class ProfileScreen extends StatelessWidget {
                               ? colors.onPrimary
                               : Colors.white,
                           child: Text(
-                            demo?.initials ?? 'DY',
+                            demo?.initials ?? initials,
                             style: AppTextStyles.appTitle,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.medium),
                         Text(
-                          demo?.name ?? 'Deniz Yılmaz',
+                          name,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 20,
@@ -90,12 +153,10 @@ class ProfileScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _StatItem(
-                        value: demo?.savedSpots.length ?? 24,
-                        label: 'Liked',
-                      ),
+                      _StatItem(value: savedSpots.length, label: 'Liked'),
                       _StatItem(value: visibleCrews.length, label: 'Crews'),
-                      _StatItem(value: demo?.visited ?? 8, label: 'Visited'),
+                      if (demo != null)
+                        _StatItem(value: demo.visited, label: 'Visited'),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.large),
@@ -132,6 +193,15 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (savedPicks?.isLoading ?? false)
+                    const LinearProgressIndicator()
+                  else if (savedPicks?.loadFailed ?? false)
+                    TextButton(
+                      onPressed: savedPicks?.reload,
+                      child: const Text('Could not load saved places. Retry'),
+                    )
+                  else if (savedSpots.isEmpty)
+                    const Text('No saved places yet.'),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
