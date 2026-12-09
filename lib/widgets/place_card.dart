@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../models/place.dart';
 
+import '../models/place.dart';
+import 'place_photo.dart';
 
 class PlaceCard extends StatelessWidget {
   final Place place;
@@ -14,15 +15,15 @@ class PlaceCard extends StatelessWidget {
 
     return Card(
       child: ListTile(
-        leading: Image.network(
-          place.imageUrl,
+        leading: SizedBox(
           width: 56,
           height: 56,
-          fit: BoxFit.cover,
+          child: PlacePhoto(place: place),
         ),
         title: Text(place.name),
         subtitle: Text(place.area),
         trailing: IconButton(
+          tooltip: 'Remove ${place.name}',
           icon: Icon(Icons.favorite, color: colors.primary),
           onPressed: onRemove,
         ),

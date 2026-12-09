@@ -1,36 +1,70 @@
 import 'package:flutter/material.dart';
-import '../models/place.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/place_card.dart';
 
-class YourPicksScreen extends StatefulWidget {
-  final List<Place> picks;
+class YourPicksScreen extends StatelessWidget {
+  final Set<String>? roundPlaceIds;
 
-  const YourPicksScreen({super.key, this.picks = samplePicks});
+  const YourPicksScreen({super.key, this.roundPlaceIds});
 
-  @override
-  State<YourPicksScreen> createState() => _YourPicksScreenState();
-}
-
-class _YourPicksScreenState extends State<YourPicksScreen> {
-  late List<Place> _picks;
-
-  @override
-  void initState() {
-    super.initState();
-    _picks = List.from(widget.picks);
-  }
-
-  void _removePlace(int index) {
-    setState(() {
-      _picks.removeAt(index);
-    });
+  Future<void> _removePlace(BuildContext context, String placeId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await context.read<SavedPicksProvider>().remove(placeId);
+      if (context.mounted) {
+        messenger.showSnackBar(const SnackBar(content: Text('Place removed.')));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Could not remove this place. Try again.'),
+          ),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final savedPicks = context.watch<SavedPicksProvider>();
+    final ids = roundPlaceIds;
+    final picks = ids == null
+        ? savedPicks.places
+        : savedPicks.places.where((place) => ids.contains(place.id)).toList();
+    final canShare = picks.isNotEmpty && !savedPicks.isSaving;
+
+    final Widget content;
+    if (savedPicks.isLoading) {
+      content = const Center(child: CircularProgressIndicator());
+    } else if (savedPicks.loadFailed) {
+      content = Center(
+        child: TextButton(
+          onPressed: savedPicks.reload,
+          child: const Text('Could not load your picks. Retry'),
+        ),
+      );
+    } else if (picks.isEmpty) {
+      content = const Center(child: Text('No picks yet. Keep swiping!'));
+    } else {
+      content = ListView.builder(
+        itemCount: picks.length,
+        itemBuilder: (context, index) {
+          final place = picks[index];
+          return PlaceCard(
+            place: place,
+            onRemove: () {
+              if (!savedPicks.isSaving) _removePlace(context, place.id);
+            },
+          );
+        },
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(),
@@ -41,33 +75,19 @@ class _YourPicksScreenState extends State<YourPicksScreen> {
           children: [
             const Text('Your picks', style: AppTextStyles.appTitle),
             const SizedBox(height: AppSpacing.small),
-            const Text('The spots that felt right for brunch in Kadıköy.'),
-            const SizedBox(height: AppSpacing.medium),
-            Expanded(
-              child: _picks.isEmpty
-                  ? const Center(child: Text('No picks yet. Keep swiping!'))
-                  : ListView.builder(
-                itemCount: _picks.length,
-                itemBuilder: (context, index) {
-                  return PlaceCard(
-                    place: _picks[index],
-                    onRemove: () => _removePlace(index),
-                  );
-                },
-              ),
-            ),
+            Expanded(child: content),
             const SizedBox(height: AppSpacing.medium),
             SizedBox(
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushNamed(
-                    context,
-                    '/crews',
-                    arguments: _picks.length,
-                  );
-                },
+                onPressed: canShare
+                    ? () => Navigator.pushNamed(
+                        context,
+                        '/crews',
+                        arguments: picks.length,
+                      )
+                    : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.primary,
                   foregroundColor: colors.onPrimary,
