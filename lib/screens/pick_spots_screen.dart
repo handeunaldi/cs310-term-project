@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../models/place.dart';
+import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import 'your_picks_screen.dart';
@@ -14,14 +17,18 @@ class PickSpotsScreen extends StatefulWidget {
 class _PickSpotsScreenState extends State<PickSpotsScreen> {
   // For now, spots come from placeholder data
   final List<Place> _spots = samplePicks;
-  final List<Place> _liked = [];
+  final List<Place> _pendingLikes = [];
+  final Set<String> _roundPlaceIds = {};
   int _currentIndex = 0;
+  bool _finishing = false;
 
   bool get _isFinished => _currentIndex >= _spots.length;
 
   void _like() {
+    final place = _spots[_currentIndex];
     setState(() {
-      _liked.add(_spots[_currentIndex]);
+      _pendingLikes.add(place);
+      _roundPlaceIds.add(place.id);
       _currentIndex++;
     });
     // After the last card, go to Your Picks
@@ -39,14 +46,38 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
     }
   }
 
-  void _done() {
-    // Liked places are sent to Your Picks with its constructor
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (context) => YourPicksScreen(picks: _liked),
-      ),
-    );
+  Future<void> _done() async {
+    if (_finishing) return;
+    final savedPicks = context.read<SavedPicksProvider>();
+    setState(() => _finishing = true);
+
+    try {
+      if (_pendingLikes.isNotEmpty) {
+        if (savedPicks.loadFailed) await savedPicks.reload();
+        await savedPicks.addAll(_pendingLikes);
+        _pendingLikes.clear();
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Your picks were saved.')));
+      }
+
+      if (!mounted) return;
+      final roundPlaceIds = Set<String>.unmodifiable(_roundPlaceIds);
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => YourPicksScreen(roundPlaceIds: roundPlaceIds),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save your picks. Try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
   }
 
   @override
@@ -66,7 +97,9 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
           children: [
             Expanded(
               child: _isFinished
-                  ? const Center(child: Text('No more spots. Tap Done to see your picks.'))
+                  ? const Center(
+                      child: Text('No more spots. Tap Done to see your picks.'),
+                    )
                   // The card scrolls on small screens
                   : SingleChildScrollView(
                       child: _SpotCard(place: _spots[_currentIndex]),
@@ -80,7 +113,7 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton(
-                    onPressed: _skip,
+                    onPressed: _finishing ? null : _skip,
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -91,13 +124,17 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: _like,
+                    onPressed: _finishing ? null : _like,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('Like', style: TextStyle(color: colors.primary)),
                         const SizedBox(width: 4),
-                        Icon(Icons.arrow_forward, size: 18, color: colors.primary),
+                        Icon(
+                          Icons.arrow_forward,
+                          size: 18,
+                          color: colors.primary,
+                        ),
                       ],
                     ),
                   ),
@@ -135,12 +172,12 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _done,
+                    onPressed: _finishing ? null : _done,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
                     ),
-                    child: const Text('Done'),
+                    child: Text(_finishing ? 'Saving…' : 'Done'),
                   ),
                 ),
               ],

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/auth_header.dart';
 
@@ -13,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -21,9 +25,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _logIn() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.pushNamed(context, '/home');
+  Future<void> _logIn() async {
+    if (_submitting || !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final auth = context.read<AuthService>();
+    setState(() => _submitting = true);
+    try {
+      await auth.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AuthService.errorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -38,21 +58,25 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             children: [
               const SizedBox(height: 48),
-              const AuthHeader(subtitle: 'Continue exploring spots with your crew'),
+              const AuthHeader(
+                subtitle: 'Continue exploring spots with your crew',
+              ),
               const SizedBox(height: AppSpacing.large),
               Form(
                 key: _formKey,
                 child: Column(
                   children: [
                     TextFormField(
+                      enabled: !_submitting,
                       controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         hintText: '',
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
-                        if (value == null || !value.contains('@')) {
+                        if (value == null || !value.trim().contains('@')) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -60,6 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: AppSpacing.medium),
                     TextFormField(
+                      enabled: !_submitting,
                       controller: _passwordController,
                       obscureText: true,
                       decoration: const InputDecoration(
@@ -82,12 +107,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _logIn,
+                  onPressed: _submitting ? null : _logIn,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
                   ),
-                  child: const Text('Log In'),
+                  child: Text(_submitting ? 'Logging in…' : 'Log In'),
                 ),
               ),
               const SizedBox(height: AppSpacing.medium),
@@ -97,9 +122,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const Text("Don't have an account?"),
                   TextButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/signup');
-                    },
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.pushNamed(context, '/signup'),
                     child: const Text('Sign Up'),
                   ),
                 ],

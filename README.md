@@ -122,9 +122,11 @@ Future storage work includes favorite place IDs, selection records and search pr
 
 | Path | Contents |
 | --- | --- |
-| `lib/main.dart` | Application entry point, theme setup, shared crew store and screen routes. |
+| `lib/main.dart` | Application entry point, Firebase and provider setup, shared crew store and screen routes. |
 | `lib/screens/` | Screen layouts, form handling and user interactions. |
 | `lib/models/` | Place, crew and profile models, sample data and crew storage. |
+| `lib/providers/` | Provider classes for the signed-in user, saved picks and theme. |
+| `lib/services/` | Firebase setup, authentication and local storage access for saved picks and the theme. |
 | `lib/widgets/` | Shared navigation, headers, place cards, photos, crew rows and the code sheet. |
 | `lib/theme/` | Shared colors, text styles, spacing and light/dark theme definitions. |
 | `assets/fonts/` | Plus Jakarta Sans font files. |
@@ -173,7 +175,47 @@ flutter run -d chrome
 
 Internet access is used to install dependencies and load the network images in Your Picks.
 
-## Demo Walkthrough and Verification
+## Step 3 Authentication and Your Picks
+
+The app uses Firebase Email/Password Authentication. `AuthProvider` listens for session and profile changes from Firebase. A signed-in user opens Home after restarting the app. Signing out from Profile clears the navigation stack and returns to Login. `SavedPicksProvider` loads each user's saved mock venues from a repository backed by SharedPreferences. Finishing a round saves its selections. Removing a pick also removes it from Profile and from local storage. The repository keys the saved list by Firebase UID and stores the mock venue records as JSON on the current device.
+
+Open the **Theme** menu in Profile to switch among System, Light and Dark. `ThemeProvider` applies the selection across screens and restores it from SharedPreferences on launch.
+
+### Run with Firebase
+
+The app uses the team's Firebase project `places-to-go-cs310`, with **Email/Password** enabled under **Authentication → Sign-in method**. The Android and iOS client configuration is included in the repository in `lib/firebase_options.dart`, `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`. These files contain client identifiers only, so `flutter run` works on an Android emulator or iOS simulator without extra setup.
+
+To use a different Firebase project, save its client values in a local JSON file outside the repository and run `flutter run --dart-define-from-file=/path/to/firebase-dev.json`.
+
+```json
+{
+  "FIREBASE_API_KEY": "your Firebase client API key",
+  "FIREBASE_APP_ID": "your Firebase app ID",
+  "FIREBASE_PROJECT_ID": "your Firebase project ID",
+  "FIREBASE_MESSAGING_SENDER_ID": "your messaging sender ID",
+  "FIREBASE_AUTH_DOMAIN": "your-project.firebaseapp.com"
+}
+```
+
+### Run with the Firebase Authentication emulator
+
+With the Firebase CLI installed, run the emulator from the repository root:
+
+```sh
+firebase emulators:start --config firebase.auth-emulator.json --only auth --project demo-places-to-go
+```
+
+In another terminal, run one of the following commands. The special address `10.0.2.2` connects the Android emulator to the host machine.
+
+```sh
+flutter run -d android --dart-define=FIREBASE_AUTH_EMULATOR_HOST=10.0.2.2
+flutter run -d ios --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
+flutter run -d chrome --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
+```
+
+Replace `android` or `ios` with the device ID from `flutter devices` if needed. Sign up with a demo email and password, save a venue through Pick Your Spots, and open Profile to see it. Change the theme, then quit and reopen the app to verify the login, theme and saved venue persist. Remove the venue, reopen the app, and verify the removal persisted. Log out from Profile and check that Back does not open a signed-in screen.
+
+## Step 2.2 Demo Walkthrough and Verification
 
 1. Open Sign Up, enter a name, email and password, accept the terms and continue to Home.
 2. Tap **Brunch in Moda**, then use **Like** and **Skip** before selecting **Done**.

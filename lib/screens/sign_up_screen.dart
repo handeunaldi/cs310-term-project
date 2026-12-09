@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/auth_service.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/auth_header.dart';
 
@@ -16,6 +19,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _passwordController = TextEditingController();
 
   bool _agreed = false;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -25,34 +29,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _createAccount() {
-    if (!_formKey.currentState!.validate()) {
+  Future<void> _createAccount() async {
+    if (_submitting || !_formKey.currentState!.validate()) {
       return;
     }
 
     if (!_agreed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms and Privacy Policy')),
+        const SnackBar(
+          content: Text('Please accept the Terms and Privacy Policy'),
+        ),
       );
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Account created'),
-        content: Text('Welcome, ${_nameController.text}!'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.pushNamed(context, '/home');
-            },
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    );
+    final auth = context.read<AuthService>();
+    setState(() => _submitting = true);
+    try {
+      await auth.signUp(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AuthService.errorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -66,13 +72,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: Column(
             children: [
               const SizedBox(height: 48),
-              const AuthHeader(subtitle: 'Create an account and start exploring'),
+              const AuthHeader(
+                subtitle: 'Create an account and start exploring',
+              ),
               const SizedBox(height: AppSpacing.large),
               Form(
                 key: _formKey,
                 child: Column(
                   children: [
                     TextFormField(
+                      enabled: !_submitting,
                       controller: _nameController,
                       decoration: const InputDecoration(
                         labelText: 'Name',
@@ -88,14 +97,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     const SizedBox(height: AppSpacing.medium),
                     TextFormField(
+                      enabled: !_submitting,
                       controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         hintText: 'hello@placestogo.com',
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
-                        if (value == null || !value.contains('@')) {
+                        if (value == null || !value.trim().contains('@')) {
                           return 'Please enter a valid email';
                         }
                         return null;
@@ -103,6 +114,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     const SizedBox(height: AppSpacing.medium),
                     TextFormField(
+                      enabled: !_submitting,
                       controller: _passwordController,
                       obscureText: true,
                       decoration: const InputDecoration(
@@ -125,11 +137,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   Checkbox(
                     value: _agreed,
                     activeColor: colors.primary,
-                    onChanged: (value) {
-                      setState(() {
-                        _agreed = value!;
-                      });
-                    },
+                    onChanged: _submitting
+                        ? null
+                        : (value) => setState(() => _agreed = value ?? false),
                   ),
                   const Expanded(
                     child: Text('I agree to the Terms and Privacy Policy'),
@@ -141,12 +151,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _createAccount,
+                  onPressed: _submitting ? null : _createAccount,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
                   ),
-                  child: const Text('Create account'),
+                  child: Text(
+                    _submitting ? 'Creating account…' : 'Create account',
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.medium),
@@ -156,9 +168,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 children: [
                   const Text('Already have an account?'),
                   TextButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/login');
-                    },
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.pop(context),
                     child: const Text('Log In'),
                   ),
                 ],

@@ -3,6 +3,7 @@ import 'demo_profile.dart';
 import 'place.dart';
 
 const _nightOwl = Place(
+  id: 'night-owl-bar',
   name: 'Night Owl Bar',
   area: 'Kadıköy · Bar',
   coverAsset: 'assets/spots/night-owl.jpg',
@@ -11,6 +12,7 @@ const _nightOwl = Place(
 );
 
 const _seaside = Place(
+  id: 'seaside-terrace',
   name: 'Seaside Terrace',
   area: 'Moda · Outdoors',
   coverAsset: 'assets/spots/seaside.jpg',
@@ -19,6 +21,7 @@ const _seaside = Place(
 );
 
 const _morningRitual = Place(
+  id: 'morning-ritual',
   name: 'Morning Ritual',
   area: 'Yeldeğirmeni · Café',
   coverAsset: 'assets/spots/morning-ritual.jpg',
@@ -27,6 +30,7 @@ const _morningRitual = Place(
 );
 
 const _windowSeat = Place(
+  id: 'window-seat',
   name: 'The Window Seat',
   area: 'Moda · Café',
   coverAsset: 'assets/spots/window-seat.jpg',
@@ -35,6 +39,7 @@ const _windowSeat = Place(
 );
 
 const _glasshouse = Place(
+  id: 'glasshouse-cafe',
   name: 'Glasshouse Café',
   area: 'Fenerbahçe · Café',
   coverAsset: 'assets/spots/glasshouse.jpg',

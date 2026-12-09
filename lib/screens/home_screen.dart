@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -39,6 +42,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final displayName = context.select(
+      (AuthProvider auth) => auth.user?.displayName?.trim() ?? '',
+    );
+    final names = displayName
+        .split(RegExp(r'\s+'))
+        .where((name) => name.isNotEmpty);
+    final firstName = names.firstOrNull;
+    final initials = names
+        .take(2)
+        .map((name) => name.characters.first)
+        .join()
+        .toUpperCase();
 
     return Scaffold(
       body: SafeArea(
@@ -54,9 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Hi, Deniz',
-                          style: TextStyle(
+                        Text(
+                          firstName == null ? 'Hi there' : 'Hi, $firstName',
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: Colors.grey,
@@ -69,14 +84,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: CircleAvatar(
                             radius: 18,
                             backgroundColor: colors.primary,
-                            child: Text(
-                              'DY',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: colors.onPrimary,
-                              ),
-                            ),
+                            child: initials.isEmpty
+                                ? Icon(
+                                    Icons.person_outline,
+                                    color: colors.onPrimary,
+                                  )
+                                : Text(
+                                    initials,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.onPrimary,
+                                    ),
+                                  ),
                           ),
                         ),
                       ],
@@ -133,7 +153,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () {
                             _search(text);
                           },
-                          child: Chip(label: Text(text, style: AppTextStyles.small)),
+                          child: Chip(
+                            label: Text(text, style: AppTextStyles.small),
+                          ),
                         );
                       }).toList(),
                     ),

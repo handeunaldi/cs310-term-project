@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "734329375426",
+    "project_id": "places-to-go-cs310",
+    "storage_bucket": "places-to-go-cs310.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:734329375426:android:a690b2f51a1ad1d14c095b",
+        "android_client_info": {
+          "package_name": "com.example.cs310_project_step_2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbC5aVbQjB7J4xbWdqH4-CRtiodmHszGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
