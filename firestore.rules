@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function crewPath(id) {
+      return /databases/$(database)/documents/crews/$(id);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/crewInvites/$(code);
+    }
+
+    function validName(name) {
+      return name is string && name.size() > 0 && name.size() <= 40;
+    }
+
+    function validCode(code) {
+      return code is string && code.matches('[1-9][0-9]{4}');
+    }
+
+    function validSpots(data) {
+      return data.spotIds is list && data.sharedPlaces is map
+        && data.spotIds.size() <= 100
+        && data.spotIds.size() == data.sharedPlaces.size()
+        && data.spotIds.toSet() == data.sharedPlaces.keys().toSet();
+    }
+
+    match /crews/{crewId} {
+      function member() {
+        return signedIn() && request.auth.uid in resource.data.memberIds;
+      }
+
+      function owner() {
+        return signedIn() && resource.data.ownerId == request.auth.uid;
+      }
+
+      function rename() {
+        return owner() && changed().hasOnly(['name'])
+          && validName(request.resource.data.name);
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function join() {
+        return signedIn() && !member()
+          && changed().hasOnly(['memberIds', 'joinProof'])
+          && request.resource.data.joinProof == resource.data.inviteCode + ':' + request.auth.uid
+          && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid]);
+      }
+
+      function shareSpots() {
+        return member() && changed().hasOnly(['spotIds', 'sharedPlaces'])
+          && validSpots(request.resource.data)
+          && request.resource.data.spotIds.hasAll(resource.data.spotIds)
+          && request.resource.data.sharedPlaces.diff(resource.data.sharedPlaces)
+            .affectedKeys().hasOnly(request.resource.data.sharedPlaces.diff(resource.data.sharedPlaces).addedKeys());
+      }
+
+      allow get, list: if member();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['name', 'ownerId', 'memberIds', 'inviteCode', 'spotIds', 'sharedPlaces'])
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'inviteCode', 'spotIds', 'sharedPlaces'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && validName(request.resource.data.name)
+        && validCode(request.resource.data.inviteCode)
+        && validSpots(request.resource.data)
+        && !exists(invitePath(request.resource.data.inviteCode))
+        && getAfter(invitePath(request.resource.data.inviteCode)).data.crewId == crewId;
+      allow update: if rename() || join() || shareSpots();
+      allow delete: if owner() && !existsAfter(invitePath(resource.data.inviteCode));
+    }
+
+    match /crewInvites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && validCode(code)
+        && request.resource.data.keys().hasOnly(['crewId'])
+        && request.resource.data.crewId is string
+        && !exists(crewPath(request.resource.data.crewId))
+        && getAfter(crewPath(request.resource.data.crewId)).data.ownerId == request.auth.uid
+        && getAfter(crewPath(request.resource.data.crewId)).data.inviteCode == code;
+      allow delete: if signedIn()
+        && get(crewPath(resource.data.crewId)).data.ownerId == request.auth.uid
+        && !existsAfter(crewPath(resource.data.crewId));
+    }
+
+    match /publicProfiles/{profileId} {
+      allow read: if signedIn();
+    }
+  }
+}
