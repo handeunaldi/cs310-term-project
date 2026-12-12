@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/demo_profile.dart';
-import '../models/demo_profiles.dart';
+import '../models/public_profile.dart';
+import '../providers/explore_provider.dart';
 import '../models/place.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
@@ -41,11 +42,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     setState(() => _searching = false);
   }
 
-  void _openProfile(DemoProfile profile) {
+  void _openProfile(PublicProfile profile) {
     FocusScope.of(context).unfocus();
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => ProfileScreen(profile: profile)),
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileScreen(publicProfileId: profile.id),
+      ),
     );
   }
 
@@ -60,9 +63,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final colors = Theme.of(context).colorScheme;
     final query = _searchKey(_searchController.text)
         .replaceFirst(RegExp(r'^@'), '');
-    final matches = demoProfiles.where((profile) {
+    final feed = context.watch<ExploreProvider>();
+    final matches = feed.profiles.where((profile) {
       return _searchKey(profile.name).contains(query) ||
-          profile.username.contains(query);
+          _searchKey(profile.username).contains(query);
     }).toList();
 
     return Scaffold(
@@ -101,7 +105,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
               const SizedBox(height: AppSpacing.medium),
               Expanded(
-                child: _searching
+                child: _searching && feed.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _searching && feed.loadFailed
+                    ? Center(
+                        child: TextButton(
+                          onPressed: feed.reload,
+                          child: const Text('Could not load profiles. Retry'),
+                        ),
+                      )
+                    : _searching
                     ? _ProfileResults(
                         profiles: matches,
                         onProfileTap: _openProfile,
@@ -156,7 +169,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             style: AppTextStyles.label,
                           ),
                           const SizedBox(height: AppSpacing.small),
-                          _SavedSpots(onProfileTap: _openProfile),
+                          if (feed.isLoading)
+                            const LinearProgressIndicator()
+                          else if (feed.loadFailed)
+                            TextButton(
+                              onPressed: feed.reload,
+                              child: const Text(
+                                'Could not load saved spots. Retry',
+                              ),
+                            )
+                          else
+                            _SavedSpots(
+                              profiles: feed.profiles,
+                              onProfileTap: _openProfile,
+                            ),
                           const SizedBox(height: AppSpacing.small),
                         ],
                       ),
@@ -174,8 +200,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 }
 
 class _ProfileResults extends StatelessWidget {
-  final List<DemoProfile> profiles;
-  final ValueChanged<DemoProfile> onProfileTap;
+  final List<PublicProfile> profiles;
+  final ValueChanged<PublicProfile> onProfileTap;
 
   const _ProfileResults({required this.profiles, required this.onProfileTap});
 
@@ -184,7 +210,7 @@ class _ProfileResults extends StatelessWidget {
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        const Text('Demo profiles', style: AppTextStyles.label),
+        const Text('Profiles', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.small),
         if (profiles.isEmpty)
           const Padding(
@@ -217,20 +243,21 @@ class _ProfileResults extends StatelessWidget {
 }
 
 class _SavedSpots extends StatelessWidget {
-  final ValueChanged<DemoProfile> onProfileTap;
+  final List<PublicProfile> profiles;
+  final ValueChanged<PublicProfile> onProfileTap;
 
-  const _SavedSpots({required this.onProfileTap});
+  const _SavedSpots({required this.profiles, required this.onProfileTap});
 
   @override
   Widget build(BuildContext context) {
-    final mostSavedSpots = demoProfiles.fold<int>(
+    final mostSavedSpots = profiles.fold<int>(
       0,
       (count, profile) =>
           profile.savedSpots.length > count ? profile.savedSpots.length : count,
     );
     final spots = [
       for (var index = 0; index < mostSavedSpots; index++)
-        for (final profile in demoProfiles)
+        for (final profile in profiles)
           if (index < profile.savedSpots.length)
             (profile: profile, place: profile.savedSpots[index]),
     ];
@@ -315,7 +342,7 @@ class _SavedSpots extends StatelessWidget {
 }
 
 class _SavedSpot extends StatelessWidget {
-  final DemoProfile profile;
+  final PublicProfile profile;
   final Place place;
   final VoidCallback onTap;
 

@@ -5,9 +5,9 @@ import 'place_photo.dart';
 
 class PlaceCard extends StatelessWidget {
   final Place place;
-  final VoidCallback onRemove;
+  final VoidCallback? onRemove;
 
-  const PlaceCard({super.key, required this.place, required this.onRemove});
+  const PlaceCard({super.key, required this.place, this.onRemove});
 
   @override
   Widget build(BuildContext context) {
@@ -22,11 +22,13 @@ class PlaceCard extends StatelessWidget {
         ),
         title: Text(place.name),
         subtitle: Text(place.area),
-        trailing: IconButton(
-          tooltip: 'Remove ${place.name}',
-          icon: Icon(Icons.favorite, color: colors.primary),
-          onPressed: onRemove,
-        ),
+        trailing: onRemove == null
+            ? null
+            : IconButton(
+                tooltip: 'Remove ${place.name}',
+                icon: Icon(Icons.favorite, color: colors.primary),
+                onPressed: onRemove,
+              ),
       ),
     );
   }

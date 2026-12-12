@@ -1,0 +1,362 @@
+{
+  "demo-tunagenc": {
+    "name": "Tuna Genç",
+    "username": "tunagenc",
+    "initials": "TG",
+    "avatarColor": 4288890682,
+    "visited": 8,
+    "savedSpots": [
+      {
+        "id": "little-corner-cafe",
+        "name": "Little Corner Café",
+        "area": "Moda · Café",
+        "imageUrl": "https://picsum.photos/seed/cafe1/200",
+        "coverAsset": "assets/spots/little-corner.jpg",
+        "rating": 4.8,
+        "review": "\"Great coffee and a quiet garden in the back. Perfect for slow Sundays.\""
+      },
+      {
+        "id": "night-owl-bar",
+        "name": "Night Owl Bar",
+        "area": "Kadıköy · Bar",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/night-owl.jpg",
+        "rating": 4.6,
+        "review": "A warm spot for a late catch-up with friends."
+      },
+      {
+        "id": "seaside-terrace",
+        "name": "Seaside Terrace",
+        "area": "Moda · Outdoors",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/seaside.jpg",
+        "rating": 4.8,
+        "review": "A quiet stop for a walk and a coffee by the water."
+      }
+    ]
+  },
+  "demo-handeunaldi": {
+    "name": "Hande Ünaldı",
+    "username": "handeunaldi",
+    "initials": "HÜ",
+    "avatarColor": 4281886039,
+    "visited": 6,
+    "savedSpots": [
+      {
+        "id": "green-yard-brunch",
+        "name": "Green Yard Brunch",
+        "area": "Caferağa · Brunch",
+        "imageUrl": "https://picsum.photos/seed/cafe2/200",
+        "coverAsset": "assets/spots/green-yard.jpg",
+        "rating": 4.6,
+        "review": "\"Huge brunch plates and a sunny terrace.\""
+      },
+      {
+        "id": "window-seat",
+        "name": "The Window Seat",
+        "area": "Moda · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/window-seat.jpg",
+        "rating": 4.5,
+        "review": "A small café with a sunny window table."
+      },
+      {
+        "id": "olive-and-crumb",
+        "name": "Olive & Crumb",
+        "area": "Moda · Bakery",
+        "imageUrl": "https://picsum.photos/seed/cafe4/200",
+        "coverAsset": "assets/spots/olive-and-crumb.jpg",
+        "rating": 4.7,
+        "review": "\"Fresh bread every morning and very friendly staff.\""
+      }
+    ]
+  },
+  "demo-ecekaya": {
+    "name": "Ece Kaya",
+    "username": "ecekaya",
+    "initials": "EK",
+    "avatarColor": 4288301365,
+    "visited": 3,
+    "savedSpots": [
+      {
+        "id": "window-seat",
+        "name": "The Window Seat",
+        "area": "Moda · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/window-seat.jpg",
+        "rating": 4.5,
+        "review": "A small café with a sunny window table."
+      },
+      {
+        "id": "little-corner-cafe",
+        "name": "Little Corner Café",
+        "area": "Moda · Café",
+        "imageUrl": "https://picsum.photos/seed/cafe1/200",
+        "coverAsset": "assets/spots/little-corner.jpg",
+        "rating": 4.8,
+        "review": "\"Great coffee and a quiet garden in the back. Perfect for slow Sundays.\""
+      },
+      {
+        "id": "morning-ritual",
+        "name": "Morning Ritual",
+        "area": "Yeldeğirmeni · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/morning-ritual.jpg",
+        "rating": 4.7,
+        "review": "Good coffee and plenty of light in the mornings."
+      }
+    ]
+  },
+  "demo-yusufalimatyar": {
+    "name": "Yusuf Ali Matyar",
+    "username": "yusufalimatyar",
+    "initials": "YM",
+    "avatarColor": 4281621362,
+    "visited": 7,
+    "savedSpots": [
+      {
+        "id": "sunday-table",
+        "name": "Sunday Table",
+        "area": "Yeldeğirmeni · Brunch",
+        "imageUrl": "https://picsum.photos/seed/cafe3/200",
+        "coverAsset": "assets/spots/sunday-table.jpg",
+        "rating": 4.5,
+        "review": "\"Long wooden tables, great for big groups.\""
+      },
+      {
+        "id": "seaside-terrace",
+        "name": "Seaside Terrace",
+        "area": "Moda · Outdoors",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/seaside.jpg",
+        "rating": 4.8,
+        "review": "A quiet stop for a walk and a coffee by the water."
+      },
+      {
+        "id": "night-owl-bar",
+        "name": "Night Owl Bar",
+        "area": "Kadıköy · Bar",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/night-owl.jpg",
+        "rating": 4.6,
+        "review": "A warm spot for a late catch-up with friends."
+      }
+    ]
+  },
+  "demo-mertaksoy": {
+    "name": "Mert Aksoy",
+    "username": "mertaksoy",
+    "initials": "MA",
+    "avatarColor": 4281424757,
+    "visited": 5,
+    "savedSpots": [
+      {
+        "id": "night-owl-bar",
+        "name": "Night Owl Bar",
+        "area": "Kadıköy · Bar",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/night-owl.jpg",
+        "rating": 4.6,
+        "review": "A warm spot for a late catch-up with friends."
+      },
+      {
+        "id": "sunday-table",
+        "name": "Sunday Table",
+        "area": "Yeldeğirmeni · Brunch",
+        "imageUrl": "https://picsum.photos/seed/cafe3/200",
+        "coverAsset": "assets/spots/sunday-table.jpg",
+        "rating": 4.5,
+        "review": "\"Long wooden tables, great for big groups.\""
+      },
+      {
+        "id": "back-garden",
+        "name": "The Back Garden",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "https://picsum.photos/seed/cafe5/200",
+        "coverAsset": "assets/spots/back-garden.jpg",
+        "rating": 4.4,
+        "review": "\"A hidden garden close to the sea.\""
+      }
+    ]
+  },
+  "demo-zeyneparslan": {
+    "name": "Zeynep Arslan",
+    "username": "zeyneparslan",
+    "initials": "ZA",
+    "avatarColor": 4284828773,
+    "visited": 6,
+    "savedSpots": [
+      {
+        "id": "glasshouse-cafe",
+        "name": "Glasshouse Café",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/glasshouse.jpg",
+        "rating": 4.8,
+        "review": "A bright, plant-filled stop for a long brunch."
+      },
+      {
+        "id": "green-yard-brunch",
+        "name": "Green Yard Brunch",
+        "area": "Caferağa · Brunch",
+        "imageUrl": "https://picsum.photos/seed/cafe2/200",
+        "coverAsset": "assets/spots/green-yard.jpg",
+        "rating": 4.6,
+        "review": "\"Huge brunch plates and a sunny terrace.\""
+      },
+      {
+        "id": "window-seat",
+        "name": "The Window Seat",
+        "area": "Moda · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/window-seat.jpg",
+        "rating": 4.5,
+        "review": "A small café with a sunny window table."
+      }
+    ]
+  },
+  "demo-selindemir": {
+    "name": "Selin Demir",
+    "username": "selindemir",
+    "initials": "SD",
+    "avatarColor": 4281886039,
+    "visited": 4,
+    "savedSpots": [
+      {
+        "id": "back-garden",
+        "name": "The Back Garden",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "https://picsum.photos/seed/cafe5/200",
+        "coverAsset": "assets/spots/back-garden.jpg",
+        "rating": 4.4,
+        "review": "\"A hidden garden close to the sea.\""
+      },
+      {
+        "id": "glasshouse-cafe",
+        "name": "Glasshouse Café",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/glasshouse.jpg",
+        "rating": 4.8,
+        "review": "A bright, plant-filled stop for a long brunch."
+      },
+      {
+        "id": "seaside-terrace",
+        "name": "Seaside Terrace",
+        "area": "Moda · Outdoors",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/seaside.jpg",
+        "rating": 4.8,
+        "review": "A quiet stop for a walk and a coffee by the water."
+      }
+    ]
+  },
+  "demo-keremoz": {
+    "name": "Kerem Öz",
+    "username": "keremoz",
+    "initials": "KÖ",
+    "avatarColor": 4286138730,
+    "visited": 4,
+    "savedSpots": [
+      {
+        "id": "olive-and-crumb",
+        "name": "Olive & Crumb",
+        "area": "Moda · Bakery",
+        "imageUrl": "https://picsum.photos/seed/cafe4/200",
+        "coverAsset": "assets/spots/olive-and-crumb.jpg",
+        "rating": 4.7,
+        "review": "\"Fresh bread every morning and very friendly staff.\""
+      },
+      {
+        "id": "morning-ritual",
+        "name": "Morning Ritual",
+        "area": "Yeldeğirmeni · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/morning-ritual.jpg",
+        "rating": 4.7,
+        "review": "Good coffee and plenty of light in the mornings."
+      },
+      {
+        "id": "sunday-table",
+        "name": "Sunday Table",
+        "area": "Yeldeğirmeni · Brunch",
+        "imageUrl": "https://picsum.photos/seed/cafe3/200",
+        "coverAsset": "assets/spots/sunday-table.jpg",
+        "rating": 4.5,
+        "review": "\"Long wooden tables, great for big groups.\""
+      }
+    ]
+  },
+  "demo-ardatan": {
+    "name": "Arda Tan",
+    "username": "ardatan",
+    "initials": "AT",
+    "avatarColor": 4283718530,
+    "visited": 5,
+    "savedSpots": [
+      {
+        "id": "seaside-terrace",
+        "name": "Seaside Terrace",
+        "area": "Moda · Outdoors",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/seaside.jpg",
+        "rating": 4.8,
+        "review": "A quiet stop for a walk and a coffee by the water."
+      },
+      {
+        "id": "back-garden",
+        "name": "The Back Garden",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "https://picsum.photos/seed/cafe5/200",
+        "coverAsset": "assets/spots/back-garden.jpg",
+        "rating": 4.4,
+        "review": "\"A hidden garden close to the sea.\""
+      },
+      {
+        "id": "night-owl-bar",
+        "name": "Night Owl Bar",
+        "area": "Kadıköy · Bar",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/night-owl.jpg",
+        "rating": 4.6,
+        "review": "A warm spot for a late catch-up with friends."
+      }
+    ]
+  },
+  "demo-duruyildiz": {
+    "name": "Duru Yıldız",
+    "username": "duruyildiz",
+    "initials": "DY",
+    "avatarColor": 4285881397,
+    "visited": 6,
+    "savedSpots": [
+      {
+        "id": "morning-ritual",
+        "name": "Morning Ritual",
+        "area": "Yeldeğirmeni · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/morning-ritual.jpg",
+        "rating": 4.7,
+        "review": "Good coffee and plenty of light in the mornings."
+      },
+      {
+        "id": "olive-and-crumb",
+        "name": "Olive & Crumb",
+        "area": "Moda · Bakery",
+        "imageUrl": "https://picsum.photos/seed/cafe4/200",
+        "coverAsset": "assets/spots/olive-and-crumb.jpg",
+        "rating": 4.7,
+        "review": "\"Fresh bread every morning and very friendly staff.\""
+      },
+      {
+        "id": "glasshouse-cafe",
+        "name": "Glasshouse Café",
+        "area": "Fenerbahçe · Café",
+        "imageUrl": "",
+        "coverAsset": "assets/spots/glasshouse.jpg",
+        "rating": 4.8,
+        "review": "A bright, plant-filled stop for a long brunch."
+      }
+    ]
+  }
+}

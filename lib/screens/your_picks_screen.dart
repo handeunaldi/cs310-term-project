@@ -85,7 +85,7 @@ class YourPicksScreen extends StatelessWidget {
                     ? () => Navigator.pushNamed(
                         context,
                         '/crews',
-                        arguments: picks.length,
+                        arguments: picks.toList(growable: false),
                       )
                     : null,
                 style: ElevatedButton.styleFrom(
