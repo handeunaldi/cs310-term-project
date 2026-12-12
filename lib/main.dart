@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'models/crew_store.dart';
 import 'providers/auth_provider.dart';
+import 'providers/place_search_provider.dart';
 import 'providers/saved_picks_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/crews_screen.dart';
@@ -16,6 +17,8 @@ import 'screens/your_picks_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firebase_setup.dart';
+import 'services/last_search_preferences.dart';
+import 'services/place_search_service.dart';
 import 'services/saved_picks_repository.dart';
 import 'services/theme_preferences.dart';
 
@@ -104,10 +107,20 @@ class _PlacesToGoAppState extends State<PlacesToGoApp> {
     );
 
     if (user == null) return app;
-    return ChangeNotifierProvider(
+    return MultiProvider(
       key: ValueKey(user.uid),
-      lazy: false,
-      create: (_) => SavedPicksProvider(SavedPicksRepository(user.uid)),
+      providers: [
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => SavedPicksProvider(SavedPicksRepository(user.uid)),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => PlaceSearchProvider(
+            PlaceSearchService(),
+            LastSearchPreferences(user.uid),
+          ),
+        ),
+      ],
       child: app,
     );
   }

@@ -215,6 +215,18 @@ flutter run -d chrome --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
 
 Replace `android` or `ios` with the device ID from `flutter devices` if needed. Sign up with a demo email and password, save a venue through Pick Your Spots, and open Profile to see it. Change the theme, then quit and reopen the app to verify the login, theme and saved venue persist. Remove the venue, reopen the app, and verify the removal persisted. Log out from Profile and check that Back does not open a signed-in screen.
 
+## Step 3 Search and Elimination Rounds
+
+Home sends the search text to `PlaceSearchProvider`, which asks `PlaceSearchService` for matching places. The venues are fictional and come from `assets/data/places.json`. Each place has a list of tags such as `moda`, `quiet` or `brunch`. The service finds the tags written in the query and returns the places that have all of them, best rated first. Words that are not a tag are ignored. The service is the only class to replace when real place data is added.
+
+Pick Your Spots reads the results from the provider and shows a loading, empty or error state when there is no card to show.
+
+Each card fills the screen with the photo of the place. Swiping right likes it and swiping left skips it. The screen glows green or red while the card moves, and the LIKE or SKIP sign comes out from behind it. A short swipe puts the card back. The heart and cross buttons do the same without swiping.
+
+Liked places go on to the next round. When a round ends with two or more places, the user can start another round or tap **Done** to keep them all. When one place is left, it is shown as the winner. **Done** also works in the middle of a round. From round 2 on it keeps the places that were not shown yet, because they were liked in the round before.
+
+`LastSearchPreferences` stores the last search in SharedPreferences, separately for each Firebase UID. Home shows it as a **Last search** chip, also after reopening the app.
+
 ## Step 2.2 Demo Walkthrough and Verification
 
 1. Open Sign Up, enter a name, email and password, accept the terms and continue to Home.

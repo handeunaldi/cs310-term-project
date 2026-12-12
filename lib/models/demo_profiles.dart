@@ -2,6 +2,56 @@ import 'crew.dart';
 import 'demo_profile.dart';
 import 'place.dart';
 
+const _littleCorner = Place(
+  id: 'little-corner-cafe',
+  name: 'Little Corner Café',
+  area: 'Moda · Café',
+  imageUrl: 'https://picsum.photos/seed/cafe1/200',
+  coverAsset: 'assets/spots/little-corner.jpg',
+  rating: 4.8,
+  review: '"Great coffee and a quiet garden in the back. Perfect for slow Sundays."',
+);
+
+const _greenYard = Place(
+  id: 'green-yard-brunch',
+  name: 'Green Yard Brunch',
+  area: 'Caferağa · Brunch',
+  imageUrl: 'https://picsum.photos/seed/cafe2/200',
+  coverAsset: 'assets/spots/green-yard.jpg',
+  rating: 4.6,
+  review: '"Huge brunch plates and a sunny terrace."',
+);
+
+const _sundayTable = Place(
+  id: 'sunday-table',
+  name: 'Sunday Table',
+  area: 'Yeldeğirmeni · Brunch',
+  imageUrl: 'https://picsum.photos/seed/cafe3/200',
+  coverAsset: 'assets/spots/sunday-table.jpg',
+  rating: 4.5,
+  review: '"Long wooden tables, great for big groups."',
+);
+
+const _oliveAndCrumb = Place(
+  id: 'olive-and-crumb',
+  name: 'Olive & Crumb',
+  area: 'Moda · Bakery',
+  imageUrl: 'https://picsum.photos/seed/cafe4/200',
+  coverAsset: 'assets/spots/olive-and-crumb.jpg',
+  rating: 4.7,
+  review: '"Fresh bread every morning and very friendly staff."',
+);
+
+const _backGarden = Place(
+  id: 'back-garden',
+  name: 'The Back Garden',
+  area: 'Fenerbahçe · Café',
+  imageUrl: 'https://picsum.photos/seed/cafe5/200',
+  coverAsset: 'assets/spots/back-garden.jpg',
+  rating: 4.4,
+  review: '"A hidden garden close to the sea."',
+);
+
 const _nightOwl = Place(
   id: 'night-owl-bar',
   name: 'Night Owl Bar',
@@ -53,7 +103,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'tunagenc',
     initials: 'TG',
     avatarColor: 0xFFA3473A,
-    savedSpots: [samplePicks[0], _nightOwl, _seaside],
+    savedSpots: [_littleCorner, _nightOwl, _seaside],
     crews: sampleCrews,
     visited: 8,
   ),
@@ -62,7 +112,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'handeunaldi',
     initials: 'HÜ',
     avatarColor: 0xFF386557,
-    savedSpots: [samplePicks[1], _windowSeat, samplePicks[3]],
+    savedSpots: [_greenYard, _windowSeat, _oliveAndCrumb],
     crews: [sampleCrews[0]],
     visited: 6,
   ),
@@ -71,7 +121,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'ecekaya',
     initials: 'EK',
     avatarColor: 0xFF9A4935,
-    savedSpots: [_windowSeat, samplePicks[0], _morningRitual],
+    savedSpots: [_windowSeat, _littleCorner, _morningRitual],
     crews: [sampleCrews[0]],
     visited: 3,
   ),
@@ -80,7 +130,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'yusufalimatyar',
     initials: 'YM',
     avatarColor: 0xFF345B72,
-    savedSpots: [samplePicks[2], _seaside, _nightOwl],
+    savedSpots: [_sundayTable, _seaside, _nightOwl],
     crews: sampleCrews,
     visited: 7,
   ),
@@ -89,7 +139,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'mertaksoy',
     initials: 'MA',
     avatarColor: 0xFF315B75,
-    savedSpots: [_nightOwl, samplePicks[2], samplePicks[4]],
+    savedSpots: [_nightOwl, _sundayTable, _backGarden],
     crews: [sampleCrews[1]],
     visited: 5,
   ),
@@ -98,7 +148,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'zeyneparslan',
     initials: 'ZA',
     avatarColor: 0xFF654C65,
-    savedSpots: [_glasshouse, samplePicks[1], _windowSeat],
+    savedSpots: [_glasshouse, _greenYard, _windowSeat],
     crews: [sampleCrews[0]],
     visited: 6,
   ),
@@ -107,7 +157,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'selindemir',
     initials: 'SD',
     avatarColor: 0xFF386557,
-    savedSpots: [samplePicks[4], _glasshouse, _seaside],
+    savedSpots: [_backGarden, _glasshouse, _seaside],
     crews: [sampleCrews[0]],
     visited: 4,
   ),
@@ -116,7 +166,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'keremoz',
     initials: 'KÖ',
     avatarColor: 0xFF79496A,
-    savedSpots: [samplePicks[3], _morningRitual, samplePicks[2]],
+    savedSpots: [_oliveAndCrumb, _morningRitual, _sundayTable],
     crews: [sampleCrews[1]],
     visited: 4,
   ),
@@ -125,7 +175,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'ardatan',
     initials: 'AT',
     avatarColor: 0xFF545B82,
-    savedSpots: [_seaside, samplePicks[4], _nightOwl],
+    savedSpots: [_seaside, _backGarden, _nightOwl],
     crews: [sampleCrews[1]],
     visited: 5,
   ),
@@ -134,7 +184,7 @@ final demoProfiles = List<DemoProfile>.unmodifiable([
     username: 'duruyildiz',
     initials: 'DY',
     avatarColor: 0xFF755C35,
-    savedSpots: [_morningRitual, samplePicks[3], _glasshouse],
+    savedSpots: [_morningRitual, _oliveAndCrumb, _glasshouse],
     crews: [sampleCrews[0]],
     visited: 6,
   ),

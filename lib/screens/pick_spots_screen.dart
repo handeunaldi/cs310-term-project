@@ -1,73 +1,113 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/elimination.dart';
 import '../models/place.dart';
+import '../providers/place_search_provider.dart';
 import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
+import '../widgets/place_photo.dart';
 import 'your_picks_screen.dart';
 
-class PickSpotsScreen extends StatefulWidget {
+// Shows the search results, or the loading, empty or error state
+class PickSpotsScreen extends StatelessWidget {
   const PickSpotsScreen({super.key});
 
   @override
-  State<PickSpotsScreen> createState() => _PickSpotsScreenState();
+  Widget build(BuildContext context) {
+    final search = context.watch<PlaceSearchProvider>();
+
+    final Widget content;
+    if (search.isLoading) {
+      content = const Center(child: CircularProgressIndicator());
+    } else if (search.errorMessage != null) {
+      content = _Message(
+        icon: Icons.cloud_off,
+        title: 'Could not load spots',
+        text: search.errorMessage!,
+        buttonText: 'Back to Home',
+        onPressed: () => Navigator.pop(context),
+      );
+    } else if (search.results.isEmpty) {
+      content = _Message(
+        icon: Icons.search_off,
+        title: 'No spots found',
+        text:
+            'Nothing matches "${search.query}". '
+            'Try another area or fewer words.',
+        buttonText: 'New search',
+        onPressed: () => Navigator.pop(context),
+      );
+    } else {
+      return _EliminationView(places: search.results);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Pick your spots', style: AppTextStyles.label),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.large),
+          child: content,
+        ),
+      ),
+    );
+  }
 }
 
-class _PickSpotsScreenState extends State<PickSpotsScreen> {
-  // For now, spots come from placeholder data
-  final List<Place> _spots = samplePicks;
-  final List<Place> _pendingLikes = [];
-  final Set<String> _roundPlaceIds = {};
-  int _currentIndex = 0;
+// Goes through the places round by round
+class _EliminationView extends StatefulWidget {
+  final List<Place> places;
+
+  const _EliminationView({required this.places});
+
+  @override
+  State<_EliminationView> createState() => _EliminationViewState();
+}
+
+class _EliminationViewState extends State<_EliminationView> {
+  late Elimination _game;
   bool _finishing = false;
 
-  bool get _isFinished => _currentIndex >= _spots.length;
+  // How far the card was dragged to the side
+  double _dragX = 0;
+  static const double _swipeDistance = 100;
 
-  void _like() {
-    final place = _spots[_currentIndex];
-    setState(() {
-      _pendingLikes.add(place);
-      _roundPlaceIds.add(place.id);
-      _currentIndex++;
-    });
-    // After the last card, go to Your Picks
-    if (_isFinished) {
-      _done();
-    }
+  // True while the card moves by itself
+  bool _moving = false;
+
+  // The color over a new photo. It goes from 1 (solid) to 0 (invisible).
+  double _cover = 0;
+  bool _lastLiked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _game = Elimination(widget.places);
   }
 
-  void _skip() {
-    setState(() {
-      _currentIndex++;
-    });
-    if (_isFinished) {
-      _done();
-    }
-  }
-
+  // Saves the places that are left and opens Your Picks
   Future<void> _done() async {
-    if (_finishing) return;
+    if (_finishing || _moving) return;
     final savedPicks = context.read<SavedPicksProvider>();
+    final picks = _game.remaining;
     setState(() => _finishing = true);
 
     try {
-      if (_pendingLikes.isNotEmpty) {
-        if (savedPicks.loadFailed) await savedPicks.reload();
-        await savedPicks.addAll(_pendingLikes);
-        _pendingLikes.clear();
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Your picks were saved.')));
-      }
-
+      if (savedPicks.loadFailed) await savedPicks.reload();
+      await savedPicks.addAll(picks);
       if (!mounted) return;
-      final roundPlaceIds = Set<String>.unmodifiable(_roundPlaceIds);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Your picks were saved.')));
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => YourPicksScreen(roundPlaceIds: roundPlaceIds),
+          builder: (_) => YourPicksScreen(
+            roundPlaceIds: picks.map((place) => place.id).toSet(),
+          ),
         ),
       );
     } catch (_) {
@@ -80,107 +120,290 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
     }
   }
 
+  // Moves the card to the target in small steps
+  Future<void> _slideTo(double target) async {
+    final step = (target - _dragX) / 10;
+    for (int i = 0; i < 10; i++) {
+      await Future.delayed(const Duration(milliseconds: 16));
+      if (!mounted) return;
+      setState(() => _dragX += step);
+    }
+  }
+
+  // The card leaves the screen, then the next photo appears slowly
+  Future<void> _choose(bool liked, double width) async {
+    if (_finishing || _moving) return;
+    _moving = true;
+    await _slideTo(liked ? width : -width);
+    if (!mounted) return;
+
+    setState(() {
+      if (liked) {
+        _game.like();
+      } else {
+        _game.skip();
+      }
+      _lastLiked = liked;
+      _dragX = 0;
+      _cover = 1;
+    });
+
+    for (int i = 14; i >= 0; i--) {
+      await Future.delayed(const Duration(milliseconds: 16));
+      if (!mounted) return;
+      setState(() => _cover = i / 15);
+    }
+    _moving = false;
+  }
+
+  // Right is like, left is skip. A short swipe puts the card back.
+  Future<void> _endSwipe(double width) async {
+    if (_finishing || _moving) return;
+    if (_dragX > _swipeDistance) {
+      await _choose(true, width);
+    } else if (_dragX < -_swipeDistance) {
+      await _choose(false, width);
+    } else {
+      _moving = true;
+      await _slideTo(0);
+      _moving = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final total = _spots.length;
-    final shown = _isFinished ? total : _currentIndex + 1;
+    if (!_game.isRoundOver) return _buildCards();
+
+    final remaining = _game.remaining;
+    if (remaining.length == 1) return _buildWinner(remaining.first);
+    return _buildRoundOver(remaining);
+  }
+
+  // Green to the right, red to the left. It gets stronger as the card moves,
+  // up to the given opacity (0 is invisible, 1 is solid).
+  Color _glowColor(double maxOpacity) {
+    double distance = _dragX;
+    if (distance < 0) distance = -distance;
+    if (distance > 200) distance = 200;
+
+    final opacity = maxOpacity * distance / 200;
+    if (_dragX > 0) return Color.fromRGBO(76, 175, 80, opacity);
+    return Color.fromRGBO(244, 67, 54, opacity);
+  }
+
+  // The same color as the glow behind the last card
+  Color _coverColor() {
+    if (_lastLiked) return Color.fromRGBO(38, 88, 40, _cover);
+    return Color.fromRGBO(122, 34, 27, _cover);
+  }
+
+  // The current card, with the buttons over it
+  Widget _buildCards() {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Stack(
+            children: [
+              // These are behind the card and come out when it moves away
+              Container(color: _glowColor(0.5)),
+              const Positioned(
+                left: AppSpacing.large,
+                top: 0,
+                bottom: 0,
+                child: _SwipeLabel(icon: Icons.favorite, text: 'LIKE'),
+              ),
+              const Positioned(
+                right: AppSpacing.large,
+                top: 0,
+                bottom: 0,
+                child: _SwipeLabel(icon: Icons.close, text: 'SKIP'),
+              ),
+              Positioned(
+                left: _dragX,
+                right: -_dragX,
+                top: 0,
+                bottom: 0,
+                child: GestureDetector(
+                  onHorizontalDragUpdate: (details) {
+                    if (_finishing || _moving) return;
+                    setState(() => _dragX += details.delta.dx);
+                  },
+                  onHorizontalDragEnd: (details) => _endSwipe(width),
+                  child: Stack(
+                    children: [
+                      _SpotCard(place: _game.current),
+                      Container(color: _glowColor(0.35)),
+                      Container(color: _coverColor()),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: _TopBar(
+                  text:
+                      'Round ${_game.round} · '
+                      '${_game.seen + 1} / ${_game.total} spots',
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.large),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Each button is on the side where its sign comes out
+                        _RoundButton(
+                          icon: Icons.favorite,
+                          color: Colors.green,
+                          tooltip: 'Like',
+                          onPressed: _finishing
+                              ? null
+                              : () => _choose(true, width),
+                        ),
+                        _buildDoneButton(),
+                        _RoundButton(
+                          icon: Icons.close,
+                          color: Colors.red,
+                          tooltip: 'Skip',
+                          onPressed: _finishing
+                              ? null
+                              : () => _choose(false, width),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // One place is left
+  Widget _buildWinner(Place winner) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          _SpotCard(place: winner),
+          Container(color: _coverColor()),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: _TopBar(text: 'We have a winner!'),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.large),
+                child: Center(child: _buildDoneButton()),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Every card of the round was seen, and zero or several places are left
+  Widget _buildRoundOver(List<Place> remaining) {
+    final Widget message;
+    if (remaining.isEmpty) {
+      message = _Message(
+        icon: Icons.heart_broken_outlined,
+        title: 'No spots left',
+        text: 'You skipped every spot in this round.',
+        buttonText: 'Start over',
+        onPressed: () => setState(() => _game = Elimination(widget.places)),
+      );
+    } else {
+      message = _Message(
+        icon: Icons.emoji_events_outlined,
+        title: 'Round ${_game.round} is over',
+        text:
+            '${remaining.length} spots are left. Play another round to narrow '
+            'them down, or tap Done to keep them all.',
+        buttonText: 'Start round ${_game.round + 1}',
+        onPressed: _finishing ? null : () => setState(_game.startNextRound),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pick your spots', style: AppTextStyles.label),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.large),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.large),
+          child: Column(
+            children: [
+              Expanded(child: message),
+              if (remaining.isNotEmpty) _buildDoneButton(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDoneButton() {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 52,
+      child: ElevatedButton(
+        onPressed: _finishing || _game.remaining.isEmpty ? null : _done,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+        ),
+        child: Text(_finishing ? 'Saving…' : 'Done'),
+      ),
+    );
+  }
+}
+
+// Back button and a short text over the photo
+class _TopBar extends StatelessWidget {
+  final String text;
+
+  const _TopBar({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black54,
+      child: SafeArea(
+        bottom: false,
+        child: Row(
           children: [
-            Expanded(
-              child: _isFinished
-                  ? const Center(
-                      child: Text('No more spots. Tap Done to see your picks.'),
-                    )
-                  // The card scrolls on small screens
-                  : SingleChildScrollView(
-                      child: _SpotCard(place: _spots[_currentIndex]),
-                    ),
+            IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              onPressed: () => Navigator.pop(context),
             ),
-            const SizedBox(height: AppSpacing.medium),
-
-            // Skip / Like buttons (hidden after the last card)
-            if (!_isFinished)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: _finishing ? null : _skip,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.arrow_back, size: 18, color: Colors.grey),
-                        SizedBox(width: 4),
-                        Text('Skip', style: TextStyle(color: Colors.grey)),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _finishing ? null : _like,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Like', style: TextStyle(color: colors.primary)),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward,
-                          size: 18,
-                          color: colors.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
-            const SizedBox(height: AppSpacing.large),
-
-            // Progress and Done button
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('$shown / $total spots', style: AppTextStyles.label),
-                      const SizedBox(height: AppSpacing.small),
-                      // Progress bar: red part = seen, grey part = left
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: shown,
-                            child: Container(height: 4, color: colors.primary),
-                          ),
-                          if (total - shown > 0)
-                            Expanded(
-                              flex: total - shown,
-                              child: Container(height: 4, color: Colors.grey),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.large),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _finishing ? null : _done,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                    ),
-                    child: Text(_finishing ? 'Saving…' : 'Done'),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -189,7 +412,106 @@ class _PickSpotsScreenState extends State<PickSpotsScreen> {
   }
 }
 
-// The card that shows one spot
+// The sign behind the card that the swipe uncovers
+class _SwipeLabel extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _SwipeLabel({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 56, color: Colors.white),
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// The round Skip and Like buttons
+class _RoundButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final void Function()? onPressed;
+
+  const _RoundButton({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, size: 32, color: color),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+// An icon, a short explanation and one button
+class _Message extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final String buttonText;
+  final void Function()? onPressed;
+
+  const _Message({
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.buttonText,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: Colors.grey),
+            const SizedBox(height: AppSpacing.medium),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.appTitle,
+            ),
+            const SizedBox(height: AppSpacing.small),
+            Text(text, textAlign: TextAlign.center, style: AppTextStyles.body),
+            const SizedBox(height: AppSpacing.medium),
+            OutlinedButton(onPressed: onPressed, child: Text(buttonText)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// One spot: the photo fills the screen, the details are at the bottom
 class _SpotCard extends StatelessWidget {
   final Place place;
 
@@ -197,80 +519,69 @@ class _SpotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.small),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Photo placeholder with the rating on top
-            SizedBox(
-              height: 240,
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.small),
-                decoration: BoxDecoration(
-                  color: Colors.grey,
-                  borderRadius: BorderRadius.circular(AppSpacing.radius),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Stack(
+      children: [
+        PlacePhoto(place: place),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            color: Colors.black54,
+            // The large bottom space is for the buttons
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.large,
+              AppSpacing.medium,
+              AppSpacing.large,
+              136,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Chip(
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.star, size: 16),
-                          const SizedBox(width: 4),
-                          Text('${place.rating}', style: AppTextStyles.label),
-                        ],
+                    Expanded(
+                      child: Text(
+                        place.name,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    const Expanded(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.image_outlined, size: 32, color: Colors.white),
-                            Text('Spot photo', style: TextStyle(color: Colors.white)),
-                          ],
-                        ),
+                    const Icon(Icons.star, color: Colors.amber),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${place.rating}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.small),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                const SizedBox(height: 4),
+                Text(
+                  place.area,
+                  style: const TextStyle(fontSize: 15, color: Colors.white),
+                ),
+                if (place.address.isNotEmpty)
                   Text(
-                    place.name,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    place.address,
+                    style: const TextStyle(fontSize: 13, color: Colors.white),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 16, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          place.area,
-                          style: const TextStyle(fontSize: 13, color: Colors.grey),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.small),
-                  Text(place.review, style: AppTextStyles.body),
-                ],
-              ),
+                const SizedBox(height: AppSpacing.small),
+                Text(
+                  place.review,
+                  style: const TextStyle(fontSize: 15, color: Colors.white),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

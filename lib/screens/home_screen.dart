@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/place_search_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -35,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    // For now, spots come from placeholder data
+    context.read<PlaceSearchProvider>().search(text);
     Navigator.pushNamed(context, '/spots');
   }
 
@@ -45,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final displayName = context.select(
       (AuthProvider auth) => auth.user?.displayName?.trim() ?? '',
     );
+    final lastQuery = context.watch<PlaceSearchProvider>().lastQuery;
     final names = displayName
         .split(RegExp(r'\s+'))
         .where((name) => name.isNotEmpty);
@@ -144,20 +146,34 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: AppSpacing.medium),
 
-                    // Suggestion chips
+                    // Last search and suggestion chips
                     Wrap(
                       spacing: AppSpacing.small,
                       runSpacing: AppSpacing.small,
-                      children: _suggestions.map((text) {
-                        return GestureDetector(
-                          onTap: () {
-                            _search(text);
-                          },
-                          child: Chip(
-                            label: Text(text, style: AppTextStyles.small),
+                      children: [
+                        if (lastQuery != null)
+                          GestureDetector(
+                            onTap: () {
+                              _search(lastQuery);
+                            },
+                            child: Chip(
+                              label: Text(
+                                'Last search: $lastQuery',
+                                style: AppTextStyles.small,
+                              ),
+                            ),
                           ),
-                        );
-                      }).toList(),
+                        ..._suggestions.map((text) {
+                          return GestureDetector(
+                            onTap: () {
+                              _search(text);
+                            },
+                            child: Chip(
+                              label: Text(text, style: AppTextStyles.small),
+                            ),
+                          );
+                        }),
+                      ],
                     ),
                   ],
                 ),
