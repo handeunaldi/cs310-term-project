@@ -175,15 +175,32 @@ flutter run -d chrome
 
 Internet access is used to install dependencies and load the network images in Your Picks.
 
-## Step 3 Authentication and Your Picks
+## Step 3 Authentication, Your Picks, Crews and Explore
 
 The app uses Firebase Email/Password Authentication. `AuthProvider` listens for session and profile changes from Firebase. A signed-in user opens Home after restarting the app. Signing out from Profile clears the navigation stack and returns to Login. `SavedPicksProvider` loads each user's saved mock venues from a repository backed by SharedPreferences. Finishing a round saves its selections. Removing a pick also removes it from Profile and from local storage. The repository keys the saved list by Firebase UID and stores the mock venue records as JSON on the current device.
 
 Open the **Theme** menu in Profile to switch among System, Light and Dark. `ThemeProvider` applies the selection across screens and restores it from SharedPreferences on launch.
 
+### Firestore data
+
+| Collection | Contents | App access |
+| --- | --- | --- |
+| `crews` | Name, owner UID, member UIDs, invite code, shared venue IDs and a display snapshot for each shared venue. | Crews and Profile read the signed-in user's memberships. Members can share selected places. The owner can rename or delete the crew. |
+| `crewInvites` | A lookup from each active five-digit code to a crew ID. | Signed-in users can look up a specific code. Listing codes is unavailable. Crew and code creation or deletion happen together. |
+| `publicProfiles` | Demo names, handles, avatars, visit counts and saved place previews. | Explore and public Profile screens read these seeded documents. Personal favorites stay on the device unless the user shares picks with a crew. |
+
+The Provider streams are scoped to the signed-in session, so crew updates appear in Crews and Profile without a manual refresh. The five-digit invitations are for the course demo. A public production app should use longer invite tokens or rate-limited server-side redemption.
+
 ### Run with Firebase
 
-The app uses the team's Firebase project `places-to-go-cs310`, with **Email/Password** enabled under **Authentication → Sign-in method**. The Android and iOS client configuration is included in the repository in `lib/firebase_options.dart`, `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`. These files contain client identifiers only, so `flutter run` works on an Android emulator or iOS simulator without extra setup.
+The app uses the team's Firebase project `places-to-go-cs310`, with **Email/Password** enabled under **Authentication → Sign-in method**. The Android and iOS client configuration is included in the repository in `lib/firebase_options.dart`, `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`. These files contain client identifiers only. A team member with Firebase access must create the default Firestore database if needed, deploy the rules and seed the Explore demo profiles once before running the shared app. Review existing rules in the team project before deploying.
+
+```sh
+firebase deploy --only firestore:rules --project places-to-go-cs310
+FIRESTORE_ACCESS_TOKEN="$(gcloud auth print-access-token)" node tools/seed_public_profiles.mjs places-to-go-cs310
+```
+
+The seed command uses an authorized Google Cloud session. It writes the ten demo documents from `tools/public-profiles.json`.
 
 To use a different Firebase project, save its client values in a local JSON file outside the repository and run `flutter run --dart-define-from-file=/path/to/firebase-dev.json`.
 
@@ -197,23 +214,24 @@ To use a different Firebase project, save its client values in a local JSON file
 }
 ```
 
-### Run with the Firebase Authentication emulator
+### Run with the local Firebase emulators
 
-With the Firebase CLI installed, run the emulator from the repository root:
+From the repository root, start the Authentication and Firestore emulators with the Firebase CLI. Then seed the Explore demo profiles from a second terminal.
 
 ```sh
-firebase emulators:start --config firebase.auth-emulator.json --only auth --project demo-places-to-go
+firebase emulators:start --only auth,firestore --project demo-places-to-go
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node tools/seed_public_profiles.mjs demo-places-to-go
 ```
 
-In another terminal, run one of the following commands. The special address `10.0.2.2` connects the Android emulator to the host machine.
+Use the device ID from `flutter devices`. Android emulators use `10.0.2.2` to reach the host. iOS simulators and Chrome use `127.0.0.1`. The same host flag configures both services.
 
 ```sh
-flutter run -d android --dart-define=FIREBASE_AUTH_EMULATOR_HOST=10.0.2.2
-flutter run -d ios --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
+flutter run -d <android-device-id> --dart-define=FIREBASE_AUTH_EMULATOR_HOST=10.0.2.2
+flutter run -d <ios-device-id> --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
 flutter run -d chrome --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1
 ```
 
-Replace `android` or `ios` with the device ID from `flutter devices` if needed. Sign up with a demo email and password, save a venue through Pick Your Spots, and open Profile to see it. Change the theme, then quit and reopen the app to verify the login, theme and saved venue persist. Remove the venue, reopen the app, and verify the removal persisted. Log out from Profile and check that Back does not open a signed-in screen.
+For a smoke test, create two emulator accounts. Create a crew from the first account and copy its code. Confirm the second account initially sees an empty crew list, then use the code to join. Share a place from Your Picks, verify it in the crew's shared picks, and reopen the app to check that the record persists. From the owner account, rename and delete the crew. Search for `@tunagenc` in Explore and open the seeded profile. The emulator console is available at `http://127.0.0.1:4000`.
 
 ## Step 2.2 Demo Walkthrough and Verification
 

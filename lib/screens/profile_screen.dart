@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/crew.dart';
-import '../models/demo_profile.dart';
+import '../providers/crew_provider.dart';
+import '../providers/explore_provider.dart';
 import '../models/place.dart';
 import '../providers/auth_provider.dart';
 import '../providers/saved_picks_provider.dart';
@@ -15,10 +16,9 @@ import '../widgets/crew_list_tile.dart';
 import '../widgets/place_photo.dart';
 
 class ProfileScreen extends StatelessWidget {
-  final DemoProfile? profile;
-  final List<Crew> crews;
+  final String? publicProfileId;
 
-  const ProfileScreen({super.key, this.profile, this.crews = sampleCrews});
+  const ProfileScreen({super.key, this.publicProfileId});
 
   Future<void> _signOut(BuildContext context) async {
     try {
@@ -45,7 +45,26 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final demo = profile;
+    final id = publicProfileId;
+    final feed = id == null ? null : context.watch<ExploreProvider>();
+    final demo = feed?.profiles
+        .where((profile) => profile.id == id)
+        .firstOrNull;
+    if (id != null && demo == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: Center(
+          child: feed!.isLoading
+              ? const CircularProgressIndicator()
+              : feed.loadFailed
+              ? TextButton(
+                  onPressed: feed.reload,
+                  child: const Text('Could not load profile. Retry'),
+                )
+              : const Text('This profile is unavailable.'),
+        ),
+      );
+    }
     final user = demo == null ? context.watch<AuthProvider>().user : null;
     final theme = demo == null ? context.watch<ThemeProvider>() : null;
     final name =
@@ -62,7 +81,8 @@ class ProfileScreen extends StatelessWidget {
         : null;
     final savedSpots =
         demo?.savedSpots ?? savedPicks?.places ?? const <Place>[];
-    final visibleCrews = demo?.crews ?? crews;
+    final crewProvider = demo == null ? context.watch<CrewProvider>() : null;
+    final visibleCrews = crewProvider?.crews ?? const <Crew>[];
     final savedPreview = savedSpots.take(3).toList();
 
     return Scaffold(
@@ -154,22 +174,34 @@ class ProfileScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       _StatItem(value: savedSpots.length, label: 'Liked'),
-                      _StatItem(value: visibleCrews.length, label: 'Crews'),
+                      if (crewProvider != null &&
+                          !crewProvider.isLoading &&
+                          !crewProvider.loadFailed)
+                        _StatItem(value: visibleCrews.length, label: 'Crews'),
                       if (demo != null)
                         _StatItem(value: demo.visited, label: 'Visited'),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.large),
-                  const Text('Crews', style: AppTextStyles.label),
-                  const SizedBox(height: AppSpacing.small),
-                  for (final (index, crew) in visibleCrews.indexed)
-                    CrewListTile(
-                      crew: crew,
-                      index: index,
-                      onTap: demo == null
-                          ? () => Navigator.pushNamed(context, '/crews')
-                          : null,
-                    ),
+                  if (crewProvider != null) ...[
+                    const Text('Crews', style: AppTextStyles.label),
+                    const SizedBox(height: AppSpacing.small),
+                    if (crewProvider.isLoading)
+                      const LinearProgressIndicator()
+                    else if (crewProvider.loadFailed)
+                      TextButton(
+                        onPressed: crewProvider.reload,
+                        child: const Text('Could not load crews. Retry'),
+                      )
+                    else if (visibleCrews.isEmpty)
+                      const Text('No crews yet.'),
+                    for (final (index, crew) in visibleCrews.indexed)
+                      CrewListTile(
+                        crew: crew,
+                        index: index,
+                        onTap: () => Navigator.pushNamed(context, '/crews'),
+                      ),
+                  ],
                   const SizedBox(height: AppSpacing.medium),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -184,7 +216,7 @@ class ProfileScreen extends StatelessWidget {
                               context,
                               MaterialPageRoute<void>(
                                 builder: (_) =>
-                                    _SavedSpotsScreen(profile: demo),
+                                    _SavedSpotsScreen(profileId: demo.id),
                               ),
                             );
                           }
@@ -264,37 +296,52 @@ class _StatItem extends StatelessWidget {
 }
 
 class _SavedSpotsScreen extends StatelessWidget {
-  final DemoProfile profile;
+  final String profileId;
 
-  const _SavedSpotsScreen({required this.profile});
+  const _SavedSpotsScreen({required this.profileId});
 
   @override
   Widget build(BuildContext context) {
+    final feed = context.watch<ExploreProvider>();
+    final profile = feed.profiles
+        .where((entry) => entry.id == profileId)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(title: const Text('Saved spots')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.medium),
-        children: [
-          Text(profile.name, style: AppTextStyles.appTitle),
-          const SizedBox(height: AppSpacing.small),
-          for (final place in profile.savedSpots)
-            Card(
-              margin: const EdgeInsets.only(bottom: AppSpacing.small),
-              child: ListTile(
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: PlacePhoto(place: place),
-                  ),
-                ),
-                title: Text(place.name, style: AppTextStyles.label),
-                subtitle: Text(place.area),
+      body: feed.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : feed.loadFailed
+          ? Center(
+              child: TextButton(
+                onPressed: feed.reload,
+                child: const Text('Could not load saved spots. Retry'),
               ),
+            )
+          : profile == null || profile.savedSpots.isEmpty
+          ? const Center(child: Text('No saved places yet.'))
+          : ListView(
+              padding: const EdgeInsets.all(AppSpacing.medium),
+              children: [
+                Text(profile.name, style: AppTextStyles.appTitle),
+                const SizedBox(height: AppSpacing.small),
+                for (final place in profile.savedSpots)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.small),
+                    child: ListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: PlacePhoto(place: place),
+                        ),
+                      ),
+                      title: Text(place.name, style: AppTextStyles.label),
+                      subtitle: Text(place.area),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }

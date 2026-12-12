@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -38,4 +39,20 @@ Future<FirebaseAuth> initializeFirebaseAuth() async {
     await auth.useAuthEmulator(emulatorHost, 9099);
   }
   return auth;
+}
+
+FirebaseFirestore initializeFirestore(FirebaseApp app) {
+  const authEmulatorHost = String.fromEnvironment(
+    'FIREBASE_AUTH_EMULATOR_HOST',
+  );
+  const host = String.fromEnvironment(
+    'FIREBASE_FIRESTORE_EMULATOR_HOST',
+    defaultValue: authEmulatorHost,
+  );
+  final firestore = FirebaseFirestore.instanceFor(app: app);
+  if (host.isNotEmpty) {
+    firestore.settings = const Settings(persistenceEnabled: false);
+    firestore.useFirestoreEmulator(host, 8080);
+  }
+  return firestore;
 }

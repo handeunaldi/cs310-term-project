@@ -1,7 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'models/crew_store.dart';
+import 'models/place.dart';
+import 'providers/crew_provider.dart';
+import 'providers/explore_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/saved_picks_provider.dart';
 import 'providers/theme_provider.dart';
@@ -15,6 +18,8 @@ import 'screens/pick_spots_screen.dart';
 import 'screens/your_picks_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/auth_service.dart';
+import 'services/crew_service.dart';
+import 'services/explore_service.dart';
 import 'services/firebase_setup.dart';
 import 'services/saved_picks_repository.dart';
 import 'services/theme_preferences.dart';
@@ -22,7 +27,9 @@ import 'services/theme_preferences.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final auth = AuthService(await initializeFirebaseAuth());
+    final firebaseAuth = await initializeFirebaseAuth();
+    final auth = AuthService(firebaseAuth);
+    final firestore = initializeFirestore(firebaseAuth.app);
     final user = await auth.users.first;
     final themePreferences = ThemePreferences();
     final themeMode = await themePreferences.load();
@@ -30,6 +37,7 @@ Future<void> main() async {
       MultiProvider(
         providers: [
           Provider<AuthService>.value(value: auth),
+          Provider<FirebaseFirestore>.value(value: firestore),
           ChangeNotifierProvider(create: (_) => AuthProvider(auth, user)),
           ChangeNotifierProvider(
             create: (_) => ThemeProvider(themePreferences, themeMode),
@@ -52,21 +60,8 @@ Future<void> main() async {
   }
 }
 
-class PlacesToGoApp extends StatefulWidget {
+class PlacesToGoApp extends StatelessWidget {
   const PlacesToGoApp({super.key});
-
-  @override
-  State<PlacesToGoApp> createState() => _PlacesToGoAppState();
-}
-
-class _PlacesToGoAppState extends State<PlacesToGoApp> {
-  final _crewStore = CrewStore();
-
-  @override
-  void dispose() {
-    _crewStore.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,25 +84,33 @@ class _PlacesToGoAppState extends State<PlacesToGoApp> {
           '/home': (context) => const HomeScreen(),
           '/spots': (context) => const PickSpotsScreen(),
           '/picks': (context) => const YourPicksScreen(),
-          '/profile': (context) => ValueListenableBuilder(
-            valueListenable: _crewStore,
-            builder: (context, crews, child) => ProfileScreen(crews: crews),
-          ),
+          '/profile': (context) => const ProfileScreen(),
           '/explore': (context) => const ExploreScreen(),
           '/crews': (context) => CrewsScreen(
-            store: _crewStore,
-            initialSpotCount:
-                ModalRoute.of(context)?.settings.arguments as int?,
+            spotsToShare:
+                ModalRoute.of(context)?.settings.arguments as List<Place>? ??
+                const [],
           ),
         },
       },
     );
 
     if (user == null) return app;
-    return ChangeNotifierProvider(
+    final firestore = context.read<FirebaseFirestore>();
+    return MultiProvider(
       key: ValueKey(user.uid),
-      lazy: false,
-      create: (_) => SavedPicksProvider(SavedPicksRepository(user.uid)),
+      providers: [
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => SavedPicksProvider(SavedPicksRepository(user.uid)),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CrewProvider(CrewService(firestore, user.uid)),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ExploreProvider(ExploreService(firestore)),
+        ),
+      ],
       child: app,
     );
   }

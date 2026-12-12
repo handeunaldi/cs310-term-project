@@ -59,7 +59,7 @@ class _CrewCodeSheetState extends State<CrewCodeSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final code = widget.crew.code!;
+    final code = widget.crew.inviteCode;
 
     return SafeArea(
       top: false,
