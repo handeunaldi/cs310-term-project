@@ -103,16 +103,16 @@ The initial proposal has developed into a connected Flutter interface with the f
 
 ## Data Requirements and Implementation
 
-The app is developed in **Flutter and Dart**. Current interface data is represented by the following classes and store.
+The app is developed in **Flutter and Dart**. The app's data is represented by the following classes.
 
 | Component | Purpose |
 | --- | --- |
-| `Place` | Stores a sample venue's name, area, image URL, optional local cover asset, rating and review. |
-| `Crew` | Stores a crew name, initial, member count, spot count and optional invitation code. |
-| `DemoProfile` | Groups a sample user's identity, saved spots, memberships and visited count. |
-| `CrewStore` | Loads and saves local crews, creates invitation codes and handles demo joins. |
+| `Place` | Stores a venue's ID, name, area, address, image URL, optional local cover asset, rating, review and search tags. |
+| `Crew` | Stores a crew's ID, name, owner, members, invitation code and shared places. |
+| `PublicProfile` | Stores a demo user's name, username, avatar, saved spots and visited count. |
+| `Elimination` | Keeps the places, likes and progress of the current elimination round. |
 
-The active candidate list and round progress are held in screen state. The shortlist screen receives a copy of the selected places. Crew data is serialized as JSON and stored with `shared_preferences`.
+The active round is held in the state of Pick Your Spots. Saved picks, the theme and the last search are stored on the device with `shared_preferences`. Crews and the demo profiles are stored in Cloud Firestore.
 
 The semester plan uses **Google Places API** to supply matching places and available details, photos, ratings and reviews. We will request only the fields needed by each screen. Google provides a limited selection of reviews, which shapes the venue details the app can display. [Google Places API data reference](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places)
 
@@ -122,22 +122,23 @@ Future storage work includes favorite place IDs, selection records and search pr
 
 | Path | Contents |
 | --- | --- |
-| `lib/main.dart` | Application entry point, Firebase and provider setup, shared crew store and screen routes. |
+| `lib/main.dart` | Application entry point, Firebase and provider setup, and screen routes. |
 | `lib/screens/` | Screen layouts, form handling and user interactions. |
-| `lib/models/` | Place, crew and profile models, sample data and crew storage. |
-| `lib/providers/` | Provider classes for the signed-in user, saved picks and theme. |
-| `lib/services/` | Firebase setup, authentication and local storage access for saved picks and the theme. |
+| `lib/models/` | Place, crew, profile and elimination round models. |
+| `lib/providers/` | Provider classes for the signed-in user, place search, saved picks, crews, Explore and theme. |
+| `lib/services/` | Firebase setup, authentication, place search, Firestore access for crews and Explore, and local storage for saved picks, the last search and the theme. |
 | `lib/widgets/` | Shared navigation, headers, place cards, photos, crew rows and the code sheet. |
 | `lib/theme/` | Shared colors, text styles, spacing and light/dark theme definitions. |
+| `assets/data/` | The fictional venues that the search uses. |
 | `assets/fonts/` | Plus Jakarta Sans font files. |
 | `assets/spots/` | Cover photos for the sample venues. |
 | `pubspec.yaml` | Flutter SDK constraint, dependencies, font configuration and asset registration. |
 
-The project uses `share_plus` for platform sharing and `shared_preferences` for local crew storage. Venue images include local assets and network images. The local covers illustrate fictional demo venues. [Photo sources](assets/spot-photo-sources.md)
+The project uses `share_plus` for platform sharing, `shared_preferences` for local storage, and `firebase_auth` and `cloud_firestore` for accounts and shared data. Venue images include local assets and network images. The local covers illustrate fictional demo venues. [Photo sources](assets/spot-photo-sources.md)
 
 ## Run the App
 
-The Step 2.2 code was verified with **Flutter 3.47.8** and **Dart 3.13.7**. The declared Dart SDK constraint is `^3.13.7`.
+The Step 3 app is developed with **Flutter 3.47.8** and **Dart 3.13.7**. The declared Dart SDK constraint is `^3.13.7`.
 
 Install Flutter and configure the Android toolchain for an Android emulator, or Xcode and an iOS simulator on macOS. Check the local setup before running.
 
@@ -167,11 +168,7 @@ To select a particular device, use its ID from `flutter devices`.
 flutter run -d <device-id>
 ```
 
-For a browser preview, select Chrome.
-
-```sh
-flutter run -d chrome
-```
+Use an Android or iOS device. The team's Firebase project has no web configuration, so Chrome works only with the local Firebase emulators described below.
 
 Internet access is used to install dependencies and load the network images in Your Picks.
 
