@@ -107,24 +107,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     const Text(
                       'What are you in the mood for?',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
+                      style: AppTextStyles.appTitle,
                     ),
-                    const SizedBox(height: AppSpacing.medium),
+                    const SizedBox(height: AppSpacing.large),
 
                     // Search field and button
                     Row(
                       children: [
+                        // The card gives the field its shadow
                         Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            onSubmitted: _search,
-                            decoration: const InputDecoration(
-                              hintText: 'e.g. brunch in Moda',
-                              border: OutlineInputBorder(),
+                          child: Card(
+                            elevation: 6,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: TextField(
+                              controller: _searchController,
+                              onSubmitted: _search,
+                              decoration: InputDecoration(
+                                hintText: 'e.g. brunch in Moda',
+                                prefixIcon: const Icon(Icons.search),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -138,16 +144,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colors.primary,
                               foregroundColor: colors.onPrimary,
+                              elevation: 6,
                             ),
                             child: const Icon(Icons.arrow_forward),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.medium),
+                    const SizedBox(height: AppSpacing.large),
 
                     // Last search and suggestion chips
                     Wrap(
+                      alignment: WrapAlignment.center,
                       spacing: AppSpacing.small,
                       runSpacing: AppSpacing.small,
                       children: [
@@ -181,30 +189,41 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             // How the app works (stays above the bottom bar)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.large),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _HowItWorksItem(
-                      icon: Icons.search,
-                      text: 'Search a place or vibe',
-                    ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.medium,
+              ),
+              child: Card(
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radius),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(AppSpacing.medium),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _HowItWorksItem(
+                          icon: Icons.search,
+                          text: 'Search a place or vibe',
+                        ),
+                      ),
+                      Expanded(
+                        child: _HowItWorksItem(
+                          icon: Icons.swap_horiz,
+                          text: 'Swipe the spots you like',
+                        ),
+                      ),
+                      Expanded(
+                        child: _HowItWorksItem(
+                          icon: Icons.group_outlined,
+                          text: 'Decide with your crew',
+                        ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: _HowItWorksItem(
-                      icon: Icons.swap_horiz,
-                      text: 'Swipe the spots you like',
-                    ),
-                  ),
-                  Expanded(
-                    child: _HowItWorksItem(
-                      icon: Icons.group_outlined,
-                      text: 'Decide with your crew',
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             const AppBottomNav(currentIndex: 1),
@@ -224,15 +243,12 @@ class _HowItWorksItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Icon(icon, size: 20, color: Colors.grey),
+        Icon(icon, size: 24, color: colors.primary),
         const SizedBox(height: AppSpacing.small),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, color: Colors.grey),
-        ),
+        Text(text, textAlign: TextAlign.center, style: AppTextStyles.small),
       ],
     );
   }

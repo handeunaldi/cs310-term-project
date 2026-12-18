@@ -174,7 +174,7 @@ Internet access is used to install dependencies and load the network images in Y
 
 ## Step 3 Authentication, Your Picks, Crews and Explore
 
-The app uses Firebase Email/Password Authentication. `AuthProvider` listens for session and profile changes from Firebase. A signed-in user opens Home after restarting the app. Signing out from Profile clears the navigation stack and returns to Login. `SavedPicksProvider` loads each user's saved mock venues from a repository backed by SharedPreferences. Finishing a round saves its selections. Removing a pick also removes it from Profile and from local storage. The repository keys the saved list by Firebase UID and stores the mock venue records as JSON on the current device.
+The app uses Firebase Email/Password Authentication. `AuthProvider` listens for session and profile changes from Firebase. A signed-in user opens Home after restarting the app. Signing out from Profile clears the navigation stack and returns to Login. `SavedPicksProvider` loads each user's saved mock venues from a repository backed by SharedPreferences. After a round, Your Picks shows the remaining places and the user saves them with **Add to profile**. Removing a pick also removes it from Profile and from local storage. The repository keys the saved list by Firebase UID and stores the mock venue records as JSON on the current device.
 
 Open the **Theme** menu in Profile to switch among System, Light and Dark. `ThemeProvider` applies the selection across screens and restores it from SharedPreferences on launch.
 

@@ -300,6 +300,47 @@ class _SavedSpotsScreen extends StatelessWidget {
 
   const _SavedSpotsScreen({required this.profileId});
 
+  // Adds the place to the user's own picks, or removes it
+  Future<void> _toggleSaved(
+    BuildContext context,
+    Place place,
+    bool saved,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final savedPicks = context.read<SavedPicksProvider>();
+    String message;
+    try {
+      if (saved) {
+        await savedPicks.remove(place.id);
+        message = '${place.name} removed from your profile.';
+      } else {
+        if (savedPicks.loadFailed) await savedPicks.reload();
+        await savedPicks.addAll([place]);
+        message = '${place.name} added to your profile.';
+      }
+    } catch (_) {
+      message = 'Could not update your profile. Try again.';
+    }
+    if (context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Widget _heartButton(BuildContext context, Place place) {
+    final savedPicks = context.watch<SavedPicksProvider>();
+    final saved = savedPicks.places.any((pick) => pick.id == place.id);
+    return IconButton(
+      tooltip: saved ? 'Remove ${place.name}' : 'Save ${place.name}',
+      icon: Icon(
+        saved ? Icons.favorite : Icons.favorite_border,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      onPressed: savedPicks.isLoading || savedPicks.isSaving
+          ? null
+          : () => _toggleSaved(context, place, saved),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final feed = context.watch<ExploreProvider>();
@@ -338,6 +379,7 @@ class _SavedSpotsScreen extends StatelessWidget {
                       ),
                       title: Text(place.name, style: AppTextStyles.label),
                       subtitle: Text(place.area),
+                      trailing: _heartButton(context, place),
                     ),
                   ),
               ],

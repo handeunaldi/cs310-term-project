@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/elimination.dart';
 import '../models/place.dart';
 import '../providers/place_search_provider.dart';
-import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/place_photo.dart';
@@ -120,30 +119,18 @@ class _EliminationViewState extends State<_EliminationView> {
         if (mounted) Navigator.pop(context, true);
         return;
       }
-      final savedPicks = context.read<SavedPicksProvider>();
-      if (savedPicks.loadFailed) await savedPicks.reload();
-      await savedPicks.addAll(picks);
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Your picks were saved.')));
-      Navigator.push(
+      // Your Picks shows these places and lets the user save them
+      await Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => YourPicksScreen(
-            roundPlaceIds: picks.map((place) => place.id).toSet(),
-          ),
+          builder: (_) => YourPicksScreen(roundPlaces: picks),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            saveCrewVote == null
-                ? 'Could not save your picks. Try again.'
-                : 'Could not save your crew vote. Try again.',
-          ),
+        const SnackBar(
+          content: Text('Could not save your crew vote. Try again.'),
         ),
       );
     } finally {
