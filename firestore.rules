@@ -21,11 +21,22 @@ service cloud.firestore {
       return code is string && code.matches('[1-9][0-9]{4}');
     }
 
-    function validSpots(data) {
-      return data.spotIds is list && data.sharedPlaces is map
-        && data.spotIds.size() <= 100
-        && data.spotIds.size() == data.sharedPlaces.size()
-        && data.spotIds.toSet() == data.sharedPlaces.keys().toSet();
+    function validSelection(selection, availableIds) {
+      return selection is map && selection.keys().hasOnly(['memberName', 'spotIds'])
+        && selection.memberName is string && selection.memberName.size() > 0
+        && selection.memberName.size() <= 240
+        && selection.spotIds is list && selection.spotIds.size() <= 100
+        && selection.spotIds.hasOnly(availableIds);
+    }
+
+    function validInitialAdditions(data) {
+      let places = data.sharedPlaces.keys();
+      let additions = data.additions;
+      return additions is map && additions.keys().hasOnly([request.auth.uid])
+        && (places.size() == 0
+          ? additions.size() == 0
+          : validSelection(additions[request.auth.uid], places)
+            && additions[request.auth.uid].spotIds.toSet() == places.toSet());
     }
 
     match /crews/{crewId} {
@@ -53,26 +64,50 @@ service cloud.firestore {
           && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid]);
       }
 
-      function shareSpots() {
-        return member() && changed().hasOnly(['spotIds', 'sharedPlaces'])
-          && validSpots(request.resource.data)
-          && request.resource.data.spotIds.hasAll(resource.data.spotIds)
-          && request.resource.data.sharedPlaces.diff(resource.data.sharedPlaces)
-            .affectedKeys().hasOnly(request.resource.data.sharedPlaces.diff(resource.data.sharedPlaces).addedKeys());
+      function earlierPlaces(data) {
+        return data.get('legacySpotIds',
+          data.keys().hasAny(['additions']) || data.memberIds.size() == 1
+            ? [] : data.get('spotIds', []));
+      }
+
+      function saveAdditions() {
+        let previous = resource.data;
+        let next = request.resource.data;
+        let mine = next.additions[request.auth.uid];
+        let places = next.sharedPlaces.diff(previous.sharedPlaces);
+        return member()
+          && changed().hasOnly(['spotIds', 'sharedPlaces', 'legacySpotIds', 'additions'])
+          && !next.keys().hasAny(['spotIds'])
+          && next.get('legacySpotIds', []) == earlierPlaces(previous)
+          && next.additions.diff(previous.get('additions', {}))
+            .affectedKeys().hasOnly([request.auth.uid])
+          && validSelection(mine, next.sharedPlaces.keys())
+          && places.affectedKeys() == places.addedKeys()
+          && places.addedKeys().hasOnly(mine.spotIds);
+      }
+
+      function saveVote() {
+        let previousVotes = resource.data.get('votes', {});
+        let nextVotes = request.resource.data.votes;
+        let vote = nextVotes[request.auth.uid];
+        return member() && changed().hasOnly(['votes'])
+          && nextVotes is map
+          && nextVotes.diff(previousVotes).affectedKeys().hasOnly([request.auth.uid])
+          && validSelection(vote, resource.data.sharedPlaces.keys());
       }
 
       allow get, list: if member();
       allow create: if signedIn()
-        && request.resource.data.keys().hasAll(['name', 'ownerId', 'memberIds', 'inviteCode', 'spotIds', 'sharedPlaces'])
-        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'inviteCode', 'spotIds', 'sharedPlaces'])
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'inviteCode', 'sharedPlaces', 'additions'])
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && validName(request.resource.data.name)
         && validCode(request.resource.data.inviteCode)
-        && validSpots(request.resource.data)
+        && request.resource.data.sharedPlaces is map
+        && validInitialAdditions(request.resource.data)
         && !exists(invitePath(request.resource.data.inviteCode))
         && getAfter(invitePath(request.resource.data.inviteCode)).data.crewId == crewId;
-      allow update: if rename() || join() || shareSpots();
+      allow update: if rename() || join() || saveAdditions() || saveVote();
       allow delete: if owner() && !existsAfter(invitePath(resource.data.inviteCode));
     }
 

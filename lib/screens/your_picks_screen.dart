@@ -5,6 +5,7 @@ import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/place_card.dart';
+import 'crews_screen.dart';
 
 class YourPicksScreen extends StatelessWidget {
   final Set<String>? roundPlaceIds;
@@ -82,10 +83,14 @@ class YourPicksScreen extends StatelessWidget {
               height: 52,
               child: ElevatedButton(
                 onPressed: canShare
-                    ? () => Navigator.pushNamed(
+                    ? () => Navigator.push(
                         context,
-                        '/crews',
-                        arguments: picks.toList(growable: false),
+                        MaterialPageRoute<void>(
+                          builder: (_) => CrewsScreen(
+                            spotsToShare: picks,
+                            returnToExploreAfterSharing: ids != null,
+                          ),
+                        ),
                       )
                     : null,
                 style: ElevatedButton.styleFrom(

@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'models/place.dart';
 import 'providers/crew_provider.dart';
 import 'providers/explore_provider.dart';
 import 'providers/auth_provider.dart';
@@ -89,11 +88,7 @@ class PlacesToGoApp extends StatelessWidget {
           '/picks': (context) => const YourPicksScreen(),
           '/profile': (context) => const ProfileScreen(),
           '/explore': (context) => const ExploreScreen(),
-          '/crews': (context) => CrewsScreen(
-            spotsToShare:
-                ModalRoute.of(context)?.settings.arguments as List<Place>? ??
-                const [],
-          ),
+          '/crews': (context) => const CrewsScreen(),
         },
       },
     );

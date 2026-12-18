@@ -12,10 +12,29 @@ import 'your_picks_screen.dart';
 
 // Shows the search results, or the loading, empty or error state
 class PickSpotsScreen extends StatelessWidget {
-  const PickSpotsScreen({super.key});
+  final List<Place>? crewPlaces;
+  final Future<void> Function(List<Place>)? saveCrewVote;
+
+  const PickSpotsScreen({super.key}) : crewPlaces = null, saveCrewVote = null;
+
+  const PickSpotsScreen.forCrew({
+    super.key,
+    required List<Place> places,
+    required this.saveCrewVote,
+  }) : crewPlaces = places;
 
   @override
   Widget build(BuildContext context) {
+    final places = crewPlaces;
+    if (places != null) {
+      if (places.isEmpty) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Select your place')),
+          body: const Center(child: Text('No crew places to select.')),
+        );
+      }
+      return _EliminationView(places: places, saveCrewVote: saveCrewVote);
+    }
     final search = context.watch<PlaceSearchProvider>();
 
     final Widget content;
@@ -60,8 +79,9 @@ class PickSpotsScreen extends StatelessWidget {
 // Goes through the places round by round
 class _EliminationView extends StatefulWidget {
   final List<Place> places;
+  final Future<void> Function(List<Place>)? saveCrewVote;
 
-  const _EliminationView({required this.places});
+  const _EliminationView({required this.places, this.saveCrewVote});
 
   @override
   State<_EliminationView> createState() => _EliminationViewState();
@@ -88,14 +108,19 @@ class _EliminationViewState extends State<_EliminationView> {
     _game = Elimination(widget.places);
   }
 
-  // Saves the places that are left and opens Your Picks
   Future<void> _done() async {
     if (_finishing || _moving) return;
-    final savedPicks = context.read<SavedPicksProvider>();
     final picks = _game.remaining;
+    final saveCrewVote = widget.saveCrewVote;
     setState(() => _finishing = true);
 
     try {
+      if (saveCrewVote != null) {
+        await saveCrewVote(picks);
+        if (mounted) Navigator.pop(context, true);
+        return;
+      }
+      final savedPicks = context.read<SavedPicksProvider>();
       if (savedPicks.loadFailed) await savedPicks.reload();
       await savedPicks.addAll(picks);
       if (!mounted) return;
@@ -113,7 +138,13 @@ class _EliminationViewState extends State<_EliminationView> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save your picks. Try again.')),
+        SnackBar(
+          content: Text(
+            saveCrewVote == null
+                ? 'Could not save your picks. Try again.'
+                : 'Could not save your crew vote. Try again.',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _finishing = false);
@@ -352,7 +383,8 @@ class _EliminationViewState extends State<_EliminationView> {
           child: Column(
             children: [
               Expanded(child: message),
-              if (remaining.isNotEmpty) _buildDoneButton(),
+              if (remaining.isNotEmpty || widget.saveCrewVote != null)
+                _buildDoneButton(),
             ],
           ),
         ),
@@ -362,10 +394,13 @@ class _EliminationViewState extends State<_EliminationView> {
 
   Widget _buildDoneButton() {
     final colors = Theme.of(context).colorScheme;
+    final canSaveEmptyVote = widget.saveCrewVote != null && _game.isRoundOver;
+    final canSave =
+        !_finishing && (_game.remaining.isNotEmpty || canSaveEmptyVote);
     return SizedBox(
       height: 52,
       child: ElevatedButton(
-        onPressed: _finishing || _game.remaining.isEmpty ? null : _done,
+        onPressed: canSave ? _done : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.primary,
           foregroundColor: colors.onPrimary,

@@ -4,17 +4,23 @@ import 'package:provider/provider.dart';
 
 import '../models/crew.dart';
 import '../models/place.dart';
+import '../providers/auth_provider.dart';
 import '../providers/crew_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/crew_code_sheet.dart';
 import '../widgets/crew_list_tile.dart';
-import '../widgets/place_card.dart';
+import 'crew_details_screen.dart';
 
 class CrewsScreen extends StatefulWidget {
   final List<Place> spotsToShare;
+  final bool returnToExploreAfterSharing;
 
-  const CrewsScreen({super.key, this.spotsToShare = const []});
+  const CrewsScreen({
+    super.key,
+    this.spotsToShare = const [],
+    this.returnToExploreAfterSharing = false,
+  });
 
   @override
   State<CrewsScreen> createState() => _CrewsScreenState();
@@ -30,6 +36,22 @@ class _CrewsScreenState extends State<CrewsScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
+  }
+
+  void _finishSharing() {
+    if (!widget.returnToExploreAfterSharing) {
+      setState(() => _shared = true);
+      return;
+    }
+
+    final navigator = Navigator.of(context);
+    var foundExplore = false;
+    navigator.popUntil((route) {
+      foundExplore = route.settings.name == '/explore';
+      return foundExplore || route.isFirst;
+    });
+    if (!foundExplore) navigator.pushNamed('/explore');
+    navigator.pushNamed('/crews');
   }
 
   Future<void> _run(Future<void> Function() work, String onError) async {
@@ -56,11 +78,12 @@ class _CrewsScreenState extends State<CrewsScreen> {
       final crew = await provider.create(
         name,
         sharing ? widget.spotsToShare : const [],
+        context.read<AuthProvider>().user?.displayName,
       );
       if (!mounted) return;
-      if (sharing) setState(() => _shared = true);
-      _message(sharing ? 'Crew created and picks shared.' : 'Crew created.');
+      _message(sharing ? 'Crew created and places added.' : 'Crew created.');
       await _showCode(crew, isNew: true);
+      if (sharing && mounted) _finishSharing();
     }, 'Could not create your crew. Please try again.');
   }
 
@@ -89,9 +112,9 @@ class _CrewsScreenState extends State<CrewsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Share picks with ${crew.name}?'),
-        content: Text(
-          '${widget.spotsToShare.length} selected places will be visible to crew members.',
+        title: Text('Add places to ${crew.name}?'),
+        content: const Text(
+          'Crew members can vote for these places in the crew round.',
         ),
         actions: [
           TextButton(
@@ -100,18 +123,22 @@ class _CrewsScreenState extends State<CrewsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Share'),
+            child: const Text('Add places'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
     await _run(() async {
-      await provider.share(crew, widget.spotsToShare);
+      await provider.share(
+        crew,
+        widget.spotsToShare,
+        context.read<AuthProvider>().user?.displayName,
+      );
       if (!mounted) return;
-      setState(() => _shared = true);
-      _message('Picks shared with ${crew.name}.');
-    }, 'Could not share your picks. Please try again.');
+      _message('Places added to ${crew.name}.');
+      _finishSharing();
+    }, 'Could not add places. Please try again.');
   }
 
   Future<void> _rename(Crew crew) async {
@@ -134,7 +161,7 @@ class _CrewsScreenState extends State<CrewsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete ${crew.name}?'),
         content: const Text(
-          'This removes the crew and its shared picks for every member.',
+          'This removes the crew, its places and its votes for every member.',
         ),
         actions: [
           TextButton(
@@ -156,23 +183,19 @@ class _CrewsScreenState extends State<CrewsScreen> {
   }
 
   Future<void> _openCrew(Crew crew) async {
-    final action = await Navigator.push<_CrewAction>(
+    final action = await Navigator.push<CrewAction>(
       context,
-      MaterialPageRoute(builder: (_) => _CrewDetailsScreen(crewId: crew.id)),
+      MaterialPageRoute(builder: (_) => CrewDetailsScreen(crewId: crew.id)),
     );
     if (!mounted || action == null) return;
-    final current = context
-        .read<CrewProvider>()
-        .crews
-        .where((item) => item.id == crew.id)
-        .firstOrNull;
+    final current = context.read<CrewProvider>().findCrew(crew.id);
     if (current == null) return;
     switch (action) {
-      case _CrewAction.invite:
+      case CrewAction.invite:
         await _showCode(current);
-      case _CrewAction.rename:
+      case CrewAction.rename:
         await _rename(current);
-      case _CrewAction.delete:
+      case CrewAction.delete:
         await _delete(current);
     }
   }
@@ -182,7 +205,7 @@ class _CrewsScreenState extends State<CrewsScreen> {
     final provider = context.watch<CrewProvider>();
     final canWrite = !_working && !provider.isLoading && !provider.loadFailed;
     return Scaffold(
-      appBar: AppBar(title: Text(_sharing ? 'Share with a crew' : 'Crews')),
+      appBar: AppBar(title: Text(_sharing ? 'Add places to a crew' : 'Crews')),
       body: SafeArea(
         top: false,
         child: ListView(
@@ -194,13 +217,15 @@ class _CrewsScreenState extends State<CrewsScreen> {
               ),
               const SizedBox(height: AppSpacing.small),
             ],
-            OutlinedButton.icon(
+            FilledButton.icon(
               onPressed: canWrite ? _newCrew : null,
               icon: const Icon(Icons.add_circle_outline),
-              label: Text(_sharing ? 'Create crew and share' : 'Create crew'),
+              label: Text(
+                _sharing ? 'Create crew and add places' : 'Create crew',
+              ),
             ),
             const SizedBox(height: AppSpacing.small),
-            OutlinedButton.icon(
+            FilledButton.icon(
               onPressed: canWrite ? _joinCrew : null,
               icon: const Icon(Icons.group_add_outlined),
               label: const Text('Join crew'),
@@ -230,69 +255,6 @@ class _CrewsScreenState extends State<CrewsScreen> {
               ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-enum _CrewAction { invite, rename, delete }
-
-class _CrewDetailsScreen extends StatelessWidget {
-  final String crewId;
-
-  const _CrewDetailsScreen({required this.crewId});
-
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<CrewProvider>();
-    final crew = provider.crews.where((item) => item.id == crewId).firstOrNull;
-    if (provider.loadFailed || provider.isLoading || crew == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Crew')),
-        body: Center(
-          child: provider.isLoading
-              ? const CircularProgressIndicator()
-              : provider.loadFailed
-              ? TextButton(
-                  onPressed: provider.reload,
-                  child: const Text('Could not load crew. Retry'),
-                )
-              : const Text('This crew is unavailable.'),
-        ),
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(title: Text(crew.name)),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.large),
-        children: [
-          Text(crew.summary, style: AppTextStyles.label),
-          const SizedBox(height: AppSpacing.medium),
-          if (crew.inviteCode.isNotEmpty)
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, _CrewAction.invite),
-              child: const Text('Invite code'),
-            ),
-          if (crew.ownerId == provider.userId) ...[
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, _CrewAction.rename),
-              child: const Text('Rename crew'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, _CrewAction.delete),
-              child: const Text('Delete crew'),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.medium),
-          const Text('Shared picks', style: AppTextStyles.label),
-          if (crew.spotIds.isEmpty) const Text('No places shared yet.'),
-          for (final id in crew.spotIds)
-            if (crew.sharedPlaces[id] case final place?)
-              PlaceCard(place: place)
-            else
-              ListTile(title: Text(id)),
-        ],
       ),
     );
   }

@@ -22,6 +22,8 @@ class CrewProvider extends ChangeNotifier {
   bool loadFailed = false;
   String get userId => _service.userId;
 
+  Crew? findCrew(String id) => crews.where((crew) => crew.id == id).firstOrNull;
+
   void reload() {
     unawaited(_subscription?.cancel());
     isLoading = true;
@@ -50,8 +52,8 @@ class CrewProvider extends ChangeNotifier {
         crew.name.toLowerCase() == name.trim().toLowerCase(),
   );
 
-  Future<Crew> create(String name, List<Place> spots) =>
-      _service.create(name, spots);
+  Future<Crew> create(String name, List<Place> spots, String? memberName) =>
+      _service.create(name, spots, memberName);
 
   Future<JoinCrewResult> join(String code) async {
     if (crews.any((crew) => crew.inviteCode == code)) {
@@ -64,8 +66,12 @@ class CrewProvider extends ChangeNotifier {
 
   Future<void> rename(Crew crew, String name) => _service.rename(crew, name);
   Future<void> delete(Crew crew) => _service.delete(crew);
-  Future<void> share(Crew crew, List<Place> spots) =>
-      _service.share(crew, spots);
+  Future<void> share(Crew crew, List<Place> spots, String? memberName) =>
+      _service.share(crew, spots, memberName);
+  Future<void> removeAddition(Crew crew, String spotId, String? memberName) =>
+      _service.removeAddition(crew, spotId, memberName);
+  Future<void> saveVote(Crew crew, List<Place> places, String? memberName) =>
+      _service.saveVote(crew, places, memberName);
 
   @override
   void dispose() {
