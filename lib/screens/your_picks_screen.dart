@@ -54,7 +54,6 @@ class _YourPicksScreenState extends State<YourPicksScreen> {
   Future<void> _addToProfile() async {
     final savedPicks = context.read<SavedPicksProvider>();
     try {
-      if (savedPicks.loadFailed) await savedPicks.reload();
       await savedPicks.addAll(_roundPlaces);
       if (mounted) _showMessage('Added to your profile.');
     } catch (_) {

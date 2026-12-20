@@ -22,16 +22,20 @@ class FriendsService {
   DocumentReference<Map<String, dynamic>> _friendsOf(String id) =>
       _db.collection('userFriends').doc(id);
 
-  Stream<Set<String>> watchFriendIds() => _friendsOf(userId).snapshots().map(
-    (doc) {
-      final ids = doc.data()?['friendIds'];
-      return {if (ids is List) ...ids.whereType<String>()};
-    },
-  );
+  Stream<Set<String>> watchFriendIds() =>
+      _friendsOf(userId).snapshots().map((doc) {
+        final ids = doc.data()?['friendIds'];
+        return {if (ids is List) ...ids.whereType<String>()};
+      });
 
-  // Creates or updates the user's own profile, so others can find them in Explore.
-  // When savedSpots is given, others can also see and save those places.
-  Future<void> saveMyProfile({List<Place>? savedSpots}) {
+  DocumentReference<Map<String, dynamic>> get _publicProfile =>
+      _db.collection('publicProfiles').doc(userId);
+
+  // Creates or updates the user's profile so others can find them in Explore.
+  Future<void> saveMyProfile() =>
+      _publicProfile.set(_profileFields(), SetOptions(merge: true));
+
+  Map<String, dynamic> _profileFields() {
     final initials = name
         .split(RegExp(r'\s+'))
         .where((word) => word.isNotEmpty)
@@ -40,16 +44,32 @@ class FriendsService {
         .join()
         .toUpperCase();
     const colors = [0xFF984C40, 0xFF386557, 0xFF4A5A8C, 0xFF8C6A2F, 0xFF6B4A7A];
-    return _db.collection('publicProfiles').doc(userId).set({
+    return {
       'name': name,
       'username': username,
       'initials': initials.isEmpty ? '?' : initials,
       'avatarColor': colors[userId.hashCode.abs() % colors.length],
       'isUser': true,
-      if (savedSpots != null)
-        'savedSpots': savedSpots.map((place) => place.toJson()).toList(),
-    }, SetOptions(merge: true));
+    };
   }
+
+  Future<void> updateSavedSpots(List<Place> additions, String? removedId) =>
+      _db.runTransaction((transaction) async {
+        final profile = _publicProfile;
+        final document = await transaction.get(profile);
+        final stored = document.data()?['savedSpots'];
+        final places = <String, Map<String, dynamic>>{
+          if (stored is List)
+            for (final place in stored.whereType<Map<String, dynamic>>())
+              Place.fromJson(place).id: place,
+          for (final place in additions) place.id: place.toJson(),
+        };
+        places.remove(removedId);
+        transaction.set(profile, {
+          ..._profileFields(),
+          'savedSpots': places.values.toList(),
+        }, SetOptions(merge: true));
+      });
 
   Future<void> addFriend(PublicProfile profile) {
     final batch = _db.batch();

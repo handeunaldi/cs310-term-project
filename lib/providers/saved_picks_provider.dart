@@ -1,16 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/place.dart';
 import '../services/saved_picks_repository.dart';
 
 class SavedPicksProvider extends ChangeNotifier {
-  SavedPicksProvider(this._repository, {this.onPlacesChanged}) {
+  SavedPicksProvider(this._repository, {this.updatePublicPicks}) {
     reload();
   }
 
   final SavedPicksRepository _repository;
-  // Used to copy the picks to the user's public profile
-  final void Function(List<Place> places)? onPlacesChanged;
+  final Future<void> Function(List<Place> additions, String? removedId)?
+  updatePublicPicks;
+  Future<void> _profileUpdate = Future<void>.value();
 
   List<Place> _places = const [];
   bool _isLoading = false;
@@ -31,7 +34,6 @@ class SavedPicksProvider extends ChangeNotifier {
 
     try {
       _places = List.unmodifiable(await _repository.load());
-      onPlacesChanged?.call(_places);
     } catch (_) {
       _loadFailed = true;
     } finally {
@@ -40,18 +42,43 @@ class SavedPicksProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> addAll(Iterable<Place> places) {
+  Future<void> addAll(Iterable<Place> places) async {
+    if (_loadFailed) await reload();
+    final additions = places.toList();
     final byId = {
       for (final place in _places) place.id: place,
-      for (final place in places) place.id: place,
+      for (final place in additions) place.id: place,
     };
-    return _save(byId.values.toList());
+    await _save(byId.values.toList(), additions: additions);
   }
 
-  Future<void> remove(String placeId) =>
-      _save(_places.where((place) => place.id != placeId).toList());
+  Future<void> remove(String placeId) async {
+    await _save(
+      _places.where((place) => place.id != placeId).toList(),
+      removedId: placeId,
+    );
+  }
 
-  Future<void> _save(List<Place> places) async {
+  void _updateProfile(List<Place> additions, String? removedId) {
+    final update = updatePublicPicks;
+    if (update == null) return;
+
+    // Keep public changes in the order the user made them.
+    _profileUpdate = _profileUpdate.then((_) async {
+      if (_disposed) return;
+      try {
+        await update(additions, removedId);
+      } catch (_) {
+        debugPrint('Could not update the public saved places.');
+      }
+    });
+  }
+
+  Future<void> _save(
+    List<Place> places, {
+    List<Place> additions = const [],
+    String? removedId,
+  }) async {
     if (_isLoading || _isSaving || _loadFailed) {
       throw StateError('Saved places are unavailable.');
     }
@@ -61,7 +88,9 @@ class SavedPicksProvider extends ChangeNotifier {
     try {
       await _repository.save(places);
       _places = List.unmodifiable(places);
-      onPlacesChanged?.call(_places);
+      if (additions.isNotEmpty || removedId != null) {
+        _updateProfile(additions, removedId);
+      }
     } finally {
       _isSaving = false;
       _notifyIfActive();

@@ -1,3 +1,4 @@
+import 'json_values.dart';
 import 'place.dart';
 
 class PublicProfile {
@@ -24,19 +25,23 @@ class PublicProfile {
 
   factory PublicProfile.fromJson(String id, Map<String, dynamic> json) {
     final places = json['savedSpots'];
+    final avatarColor = json['avatarColor'];
+    final visited = json['visited'];
     return PublicProfile(
       id: id,
-      name: json['name'] as String? ?? 'Unknown profile',
-      username: json['username'] as String? ?? '',
-      initials: json['initials'] as String? ?? '?',
-      avatarColor: (json['avatarColor'] as num?)?.toInt() ?? 0xFF386557,
+      name: jsonString(json['name'], 'Unknown profile'),
+      username: jsonString(json['username']),
+      initials: jsonString(json['initials'], '?'),
+      avatarColor: avatarColor is num && avatarColor.isFinite
+          ? avatarColor.toInt()
+          : 0xFF386557,
       savedSpots: List.unmodifiable([
         if (places is List)
           for (final place in places.whereType<Map<String, dynamic>>())
             Place.fromJson(place),
       ]),
-      visited: (json['visited'] as num?)?.toInt() ?? 0,
-      isUser: json['isUser'] as bool? ?? false,
+      visited: visited is num && visited.isFinite ? visited.toInt() : 0,
+      isUser: json['isUser'] == true,
     );
   }
 

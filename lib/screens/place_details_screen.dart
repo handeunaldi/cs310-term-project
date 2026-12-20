@@ -6,6 +6,7 @@ import '../providers/saved_picks_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/place_photo.dart';
+import '../widgets/saved_place_action.dart';
 import 'crews_screen.dart';
 
 // Opens when a saved place on a profile is tapped.
@@ -51,7 +52,9 @@ class PlaceDetailsScreen extends StatelessWidget {
       );
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not remove this place. Try again.')),
+        const SnackBar(
+          content: Text('Could not remove this place. Try again.'),
+        ),
       );
     }
   }
@@ -63,32 +66,6 @@ class PlaceDetailsScreen extends StatelessWidget {
         builder: (_) => CrewsScreen(spotsToShare: [place]),
       ),
     );
-  }
-
-  Future<void> _toggleSaved(BuildContext context, bool saved) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final savedPicks = context.read<SavedPicksProvider>();
-    try {
-      if (saved) {
-        await savedPicks.remove(place.id);
-      } else {
-        if (savedPicks.loadFailed) await savedPicks.reload();
-        await savedPicks.addAll([place]);
-      }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            saved
-                ? '${place.name} removed from your profile.'
-                : '${place.name} added to your profile.',
-          ),
-        ),
-      );
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not update your profile. Try again.')),
-      );
-    }
   }
 
   Widget _saveAction(BuildContext context) {
@@ -104,12 +81,16 @@ class PlaceDetailsScreen extends StatelessWidget {
       ),
       child: saved
           ? OutlinedButton.icon(
-              onPressed: busy ? null : () => _toggleSaved(context, true),
+              onPressed: busy
+                  ? null
+                  : () => toggleSavedPlace(context, place, saved: true),
               icon: const Icon(Icons.favorite),
               label: const Text('Saved to your profile'),
             )
           : FilledButton.icon(
-              onPressed: busy ? null : () => _toggleSaved(context, false),
+              onPressed: busy
+                  ? null
+                  : () => toggleSavedPlace(context, place, saved: false),
               icon: const Icon(Icons.favorite_border),
               label: const Text('Save to my profile'),
             ),
@@ -208,9 +189,7 @@ class PlaceDetailsScreen extends StatelessWidget {
             Wrap(
               spacing: AppSpacing.small,
               runSpacing: AppSpacing.small,
-              children: [
-                for (final tag in place.tags) Chip(label: Text(tag)),
-              ],
+              children: [for (final tag in place.tags) Chip(label: Text(tag))],
             ),
           ],
         ],

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -112,11 +110,7 @@ class PlacesToGoApp extends StatelessWidget {
           lazy: false,
           create: (_) => SavedPicksProvider(
             SavedPicksRepository(user.uid),
-            onPlacesChanged: (places) => unawaited(
-              friendsService
-                  .saveMyProfile(savedSpots: places)
-                  .catchError((Object _) {}),
-            ),
+            updatePublicPicks: friendsService.updateSavedSpots,
           ),
         ),
         ChangeNotifierProvider(

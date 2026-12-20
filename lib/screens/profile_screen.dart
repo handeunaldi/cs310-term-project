@@ -16,6 +16,7 @@ import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/crew_list_tile.dart';
 import '../widgets/place_photo.dart';
+import '../widgets/saved_place_action.dart';
 import 'place_details_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -245,9 +246,8 @@ class ProfileScreen extends StatelessWidget {
                           itemCount: friendProfiles.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(width: AppSpacing.small),
-                          itemBuilder: (context, index) => _FriendAvatar(
-                            profile: friendProfiles[index],
-                          ),
+                          itemBuilder: (context, index) =>
+                              _FriendAvatar(profile: friendProfiles[index]),
                         ),
                       ),
                   ],
@@ -352,32 +352,6 @@ class _SaveHeart extends StatelessWidget {
 
   const _SaveHeart({required this.place});
 
-  Future<void> _toggle(BuildContext context, bool saved) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final savedPicks = context.read<SavedPicksProvider>();
-    try {
-      if (saved) {
-        await savedPicks.remove(place.id);
-      } else {
-        if (savedPicks.loadFailed) await savedPicks.reload();
-        await savedPicks.addAll([place]);
-      }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            saved
-                ? '${place.name} removed from your profile.'
-                : '${place.name} added to your profile.',
-          ),
-        ),
-      );
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not update your profile. Try again.')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final savedPicks = context.watch<SavedPicksProvider>();
@@ -388,14 +362,18 @@ class _SaveHeart extends StatelessWidget {
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: busy ? null : () => _toggle(context, saved),
+        onTap: busy
+            ? null
+            : () => toggleSavedPlace(context, place, saved: saved),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Icon(
             saved ? Icons.favorite : Icons.favorite_border,
             size: 18,
             color: Colors.white,
-            semanticLabel: saved ? 'Remove ${place.name}' : 'Save ${place.name}',
+            semanticLabel: saved
+                ? 'Remove ${place.name}'
+                : 'Save ${place.name}',
           ),
         ),
       ),
@@ -546,32 +524,6 @@ class _SavedSpotsScreen extends StatelessWidget {
 
   const _SavedSpotsScreen({required this.profileId});
 
-  // Adds the place to the user's own picks, or removes it
-  Future<void> _toggleSaved(
-    BuildContext context,
-    Place place,
-    bool saved,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final savedPicks = context.read<SavedPicksProvider>();
-    String message;
-    try {
-      if (saved) {
-        await savedPicks.remove(place.id);
-        message = '${place.name} removed from your profile.';
-      } else {
-        if (savedPicks.loadFailed) await savedPicks.reload();
-        await savedPicks.addAll([place]);
-        message = '${place.name} added to your profile.';
-      }
-    } catch (_) {
-      message = 'Could not update your profile. Try again.';
-    }
-    if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
   Widget _heartButton(BuildContext context, Place place) {
     final savedPicks = context.watch<SavedPicksProvider>();
     final saved = savedPicks.places.any((pick) => pick.id == place.id);
@@ -583,7 +535,7 @@ class _SavedSpotsScreen extends StatelessWidget {
       ),
       onPressed: savedPicks.isLoading || savedPicks.isSaving
           ? null
-          : () => _toggleSaved(context, place, saved),
+          : () => toggleSavedPlace(context, place, saved: saved),
     );
   }
 

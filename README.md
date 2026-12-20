@@ -43,7 +43,7 @@ Data sources  →  Services  →  Providers  →  Screens
 
 ### Models
 
-All models are in `lib/models/`. `Place`, `Crew` and `PublicProfile` have `fromJson` and `toJson`. Missing or wrong fields get a default value, so one broken record does not crash the app.
+All models are in `lib/models/`. `Place`, `Crew` and `PublicProfile` have `fromJson` and `toJson`. Missing and null fields get default values. Public profiles and their saved places also fall back to defaults for invalid field types, so one malformed profile can still be displayed with the others.
 
 | Model | Fields |
 | --- | --- |
@@ -66,7 +66,7 @@ All models are in `lib/models/`. `Place`, `Crew` and `PublicProfile` have `fromJ
 | Last search | Shared Preferences, under the user's ID | Only that user, on that device |
 | Theme | Shared Preferences | Everyone who uses that device |
 
-`publicProfiles` holds ten seeded demo profiles and one profile for each user who has signed in. A user's profile is written when they open the app and holds their name, username, avatar and saved places, so other users can find them and see what they saved.
+`publicProfiles` holds ten seeded demo profiles and one profile for each user who has signed in. A user's name, username and avatar are published when they open the app so other users can find them. Saving or removing a place applies that change to the public profile. Opening the app or reloading the local list does not replace the public saved places.
 
 `userFriends/{userId}` holds a `friendIds` list. When a user adds another real user, both lists are updated, so the friendship shows on both profiles. Demo profiles have no account, so adding one changes only the user's own list.
 

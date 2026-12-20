@@ -1,3 +1,5 @@
+import 'json_values.dart';
+
 // Used in place card, swipe screen and your picks screen
 
 class Place {
@@ -25,22 +27,28 @@ class Place {
   });
 
   factory Place.fromJson(Map<String, dynamic> json) {
-    final name = json['name'] as String? ?? 'Unnamed place';
-    final area = json['area'] as String? ?? '';
+    final name = jsonString(json['name'], 'Unnamed place');
+    final area = jsonString(json['area']);
+    final id = json['id'];
+    final coverAsset = json['coverAsset'];
+    final tags = json['tags'];
+    final rating = switch (json['rating']) {
+      num value => value.toDouble(),
+      String value => double.tryParse(value) ?? 0.0,
+      _ => 0.0,
+    };
     return Place(
-      id:
-          json['id'] as String? ??
-          '${Uri.encodeComponent(name)}/${Uri.encodeComponent(area)}',
+      id: id is String
+          ? id
+          : '${Uri.encodeComponent(name)}/${Uri.encodeComponent(area)}',
       name: name,
       area: area,
-      address: json['address'] as String? ?? '',
-      imageUrl: json['imageUrl'] as String? ?? '',
-      coverAsset: json['coverAsset'] as String?,
-      rating: (json['rating'] as num?)?.toDouble() ?? 0,
-      review: json['review'] as String? ?? '',
-      tags: (json['tags'] as List<dynamic>? ?? [])
-          .map((tag) => tag as String)
-          .toList(),
+      address: jsonString(json['address']),
+      imageUrl: jsonString(json['imageUrl']),
+      coverAsset: coverAsset is String ? coverAsset : null,
+      rating: rating.isFinite ? rating : 0,
+      review: jsonString(json['review']),
+      tags: tags is List ? tags.whereType<String>().toList() : const [],
     );
   }
 
