@@ -6,11 +6,12 @@ import '../models/public_profile.dart';
 import '../services/explore_service.dart';
 
 class ExploreProvider extends ChangeNotifier {
-  ExploreProvider(this._service) {
+  ExploreProvider(this._service, {this.userId}) {
     reload();
   }
 
   final ExploreService _service;
+  final String? userId;
   StreamSubscription<List<PublicProfile>>? _subscription;
   bool _disposed = false;
 
@@ -26,7 +27,9 @@ class ExploreProvider extends ChangeNotifier {
     _subscription = _service.watchProfiles().listen(
       (values) {
         if (_disposed) return;
-        profiles = List.unmodifiable(values);
+        profiles = List.unmodifiable(
+          values.where((profile) => profile.id != userId),
+        );
         isLoading = false;
         loadFailed = false;
         notifyListeners();

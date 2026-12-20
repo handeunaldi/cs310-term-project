@@ -4,11 +4,13 @@ import '../models/place.dart';
 import '../services/saved_picks_repository.dart';
 
 class SavedPicksProvider extends ChangeNotifier {
-  SavedPicksProvider(this._repository) {
+  SavedPicksProvider(this._repository, {this.onPlacesChanged}) {
     reload();
   }
 
   final SavedPicksRepository _repository;
+  // Used to copy the picks to the user's public profile
+  final void Function(List<Place> places)? onPlacesChanged;
 
   List<Place> _places = const [];
   bool _isLoading = false;
@@ -29,6 +31,7 @@ class SavedPicksProvider extends ChangeNotifier {
 
     try {
       _places = List.unmodifiable(await _repository.load());
+      onPlacesChanged?.call(_places);
     } catch (_) {
       _loadFailed = true;
     } finally {
@@ -58,6 +61,7 @@ class SavedPicksProvider extends ChangeNotifier {
     try {
       await _repository.save(places);
       _places = List.unmodifiable(places);
+      onPlacesChanged?.call(_places);
     } finally {
       _isSaving = false;
       _notifyIfActive();
