@@ -12,9 +12,6 @@ A Flutter mobile application that helps people choose restaurants and cafés thr
 | Hande Ünaldı | 35617 |
 | Tuna Genç | 34506 |
 
-- [Team repository](https://github.com/handeunaldi/cs310-term-project)
-- [Step 2.2 implementation commit](https://github.com/handeunaldi/cs310-term-project/commit/feda6250e838f157525cdb5511d4005dba94aa28)
-
 ## App Overview
 
 Places To Go addresses the difficulty of narrowing down many venue options when planning an outing. Its intended users are students, young adults and anyone choosing somewhere to eat or meet friends. Our testing focuses on restaurants and cafés across Istanbul.
@@ -192,8 +189,6 @@ Run `flutter analyze` before pushing.
 | Tuna Genç | Explore, sample profiles and saved spots, profile search, cover images, Crews, invitation codes, local storage and integration with Profile and Your Picks |
 
 ### Step 3
-
-Step 3 coordinator: **Hande Ünaldı**
 
 | Member | Contribution |
 | --- | --- |
