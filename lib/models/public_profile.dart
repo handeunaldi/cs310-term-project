@@ -8,6 +8,8 @@ class PublicProfile {
   final int avatarColor;
   final List<Place> savedSpots;
   final int visited;
+  // True for people with an account, false for demo profiles
+  final bool isUser;
 
   const PublicProfile({
     required this.id,
@@ -17,6 +19,7 @@ class PublicProfile {
     required this.avatarColor,
     required this.savedSpots,
     required this.visited,
+    this.isUser = false,
   });
 
   factory PublicProfile.fromJson(String id, Map<String, dynamic> json) {
@@ -33,6 +36,7 @@ class PublicProfile {
             Place.fromJson(place),
       ]),
       visited: (json['visited'] as num?)?.toInt() ?? 0,
+      isUser: json['isUser'] as bool? ?? false,
     );
   }
 
@@ -45,5 +49,6 @@ class PublicProfile {
     'avatarColor': avatarColor,
     'savedSpots': savedSpots.map((place) => place.toJson()).toList(),
     'visited': visited,
+    'isUser': isUser,
   };
 }

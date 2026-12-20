@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/crew_provider.dart';
 import 'providers/explore_provider.dart';
+import 'providers/friends_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/place_search_provider.dart';
 import 'providers/saved_picks_provider.dart';
@@ -21,6 +24,7 @@ import 'services/auth_service.dart';
 import 'services/crew_service.dart';
 import 'services/explore_service.dart';
 import 'services/firebase_setup.dart';
+import 'services/friends_service.dart';
 import 'services/last_search_preferences.dart';
 import 'services/place_search_service.dart';
 import 'services/saved_picks_repository.dart';
@@ -95,12 +99,25 @@ class PlacesToGoApp extends StatelessWidget {
 
     if (user == null) return app;
     final firestore = context.read<FirebaseFirestore>();
+    final friendsService = FriendsService(
+      firestore,
+      user.uid,
+      name: _profileName(user.displayName, user.email),
+      username: _username(user.email, user.uid),
+    );
     return MultiProvider(
       key: ValueKey(user.uid),
       providers: [
         ChangeNotifierProvider(
           lazy: false,
-          create: (_) => SavedPicksProvider(SavedPicksRepository(user.uid)),
+          create: (_) => SavedPicksProvider(
+            SavedPicksRepository(user.uid),
+            onPlacesChanged: (places) => unawaited(
+              friendsService
+                  .saveMyProfile(savedSpots: places)
+                  .catchError((Object _) {}),
+            ),
+          ),
         ),
         ChangeNotifierProvider(
           create: (_) => PlaceSearchProvider(
@@ -112,10 +129,26 @@ class PlacesToGoApp extends StatelessWidget {
           create: (_) => CrewProvider(CrewService(firestore, user.uid)),
         ),
         ChangeNotifierProvider(
-          create: (_) => ExploreProvider(ExploreService(firestore)),
+          create: (_) =>
+              ExploreProvider(ExploreService(firestore), userId: user.uid),
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => FriendsProvider(friendsService),
         ),
       ],
       child: app,
     );
   }
+}
+
+String _profileName(String? displayName, String? email) {
+  final name = displayName?.trim() ?? '';
+  if (name.isNotEmpty) return name;
+  return email?.split('@').first ?? 'New user';
+}
+
+String _username(String? email, String uid) {
+  final handle = email?.split('@').first.toLowerCase() ?? '';
+  return handle.isEmpty ? uid.substring(0, 8) : handle;
 }

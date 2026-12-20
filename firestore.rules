@@ -126,6 +126,35 @@ service cloud.firestore {
 
     match /publicProfiles/{profileId} {
       allow read: if signedIn();
+      // People with an account keep their own profile so others can find them
+      allow create, update: if signedIn() && request.auth.uid == profileId
+        && request.resource.data.keys().hasOnly(['name', 'username', 'initials', 'avatarColor', 'isUser', 'savedSpots', 'visited'])
+        && validName(request.resource.data.name)
+        && request.resource.data.username is string
+        && request.resource.data.username.size() <= 40
+        && request.resource.data.isUser == true;
+    }
+
+    function onlyMeChanged(before, after) {
+      return after.toSet().difference(before.toSet()).hasOnly([request.auth.uid])
+        && before.toSet().difference(after.toSet()).hasOnly([request.auth.uid]);
+    }
+
+    match /userFriends/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      // The owner edits the whole list; anyone else may only add or remove themselves
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['friendIds'])
+        && request.resource.data.friendIds is list
+        && request.resource.data.friendIds.size() <= 500
+        && (request.auth.uid == userId
+          || request.resource.data.friendIds == [request.auth.uid]);
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['friendIds'])
+        && request.resource.data.friendIds is list
+        && request.resource.data.friendIds.size() <= 500
+        && (request.auth.uid == userId
+          || onlyMeChanged(resource.data.friendIds, request.resource.data.friendIds));
     }
   }
 }

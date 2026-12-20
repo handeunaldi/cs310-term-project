@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/crew.dart';
 import '../providers/crew_provider.dart';
 import '../providers/explore_provider.dart';
+import '../providers/friends_provider.dart';
 import '../models/place.dart';
+import '../models/public_profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/saved_picks_provider.dart';
 import '../providers/theme_provider.dart';
@@ -14,6 +16,7 @@ import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/crew_list_tile.dart';
 import '../widgets/place_photo.dart';
+import 'place_details_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final String? publicProfileId;
@@ -46,7 +49,8 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final id = publicProfileId;
-    final feed = id == null ? null : context.watch<ExploreProvider>();
+    final explore = context.watch<ExploreProvider>();
+    final feed = id == null ? null : explore;
     final demo = feed?.profiles
         .where((profile) => profile.id == id)
         .firstOrNull;
@@ -84,6 +88,12 @@ class ProfileScreen extends StatelessWidget {
     final crewProvider = demo == null ? context.watch<CrewProvider>() : null;
     final visibleCrews = crewProvider?.crews ?? const <Crew>[];
     final savedPreview = savedSpots.take(3).toList();
+    final friends = context.watch<FriendsProvider>();
+    final friendProfiles = demo == null
+        ? explore.profiles
+              .where((profile) => friends.isFriend(profile.id))
+              .toList()
+        : const <PublicProfile>[];
 
     return Scaffold(
       body: SafeArea(
@@ -159,13 +169,16 @@ class ProfileScreen extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (demo != null)
+                        if (demo != null) ...[
                           Text(
                             '@${demo.username}',
                             style: AppTextStyles.small.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),
+                          const SizedBox(height: AppSpacing.medium),
+                          _FriendButton(profile: demo),
+                        ],
                       ],
                     ),
                   ),
@@ -178,6 +191,13 @@ class ProfileScreen extends StatelessWidget {
                           !crewProvider.isLoading &&
                           !crewProvider.loadFailed)
                         _StatItem(value: visibleCrews.length, label: 'Crews'),
+                      if (demo == null &&
+                          !friends.isLoading &&
+                          !friends.loadFailed)
+                        _StatItem(
+                          value: friends.friendIds.length,
+                          label: 'Friends',
+                        ),
                       if (demo != null)
                         _StatItem(value: demo.visited, label: 'Visited'),
                     ],
@@ -200,6 +220,35 @@ class ProfileScreen extends StatelessWidget {
                         crew: crew,
                         index: index,
                         onTap: () => Navigator.pushNamed(context, '/crews'),
+                      ),
+                  ],
+                  if (demo == null) ...[
+                    const SizedBox(height: AppSpacing.medium),
+                    const Text('Friends', style: AppTextStyles.label),
+                    const SizedBox(height: AppSpacing.small),
+                    if (friends.isLoading || explore.isLoading)
+                      const LinearProgressIndicator()
+                    else if (friends.loadFailed || explore.loadFailed)
+                      TextButton(
+                        onPressed: friends.loadFailed
+                            ? friends.reload
+                            : explore.reload,
+                        child: const Text('Could not load friends. Retry'),
+                      )
+                    else if (friendProfiles.isEmpty)
+                      const Text('No friends yet. Find people in Explore.')
+                    else
+                      SizedBox(
+                        height: 84,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: friendProfiles.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(width: AppSpacing.small),
+                          itemBuilder: (context, index) => _FriendAvatar(
+                            profile: friendProfiles[index],
+                          ),
+                        ),
                       ),
                   ],
                   const SizedBox(height: AppSpacing.medium),
@@ -240,19 +289,37 @@ class ProfileScreen extends StatelessWidget {
                       for (final (index, place) in savedPreview.indexed) ...[
                         if (index > 0) const SizedBox(width: AppSpacing.small),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: SizedBox(
-                                  height: 90,
-                                  child: PlacePhoto(place: place),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _openPlace(
+                              context,
+                              place,
+                              canManage: demo == null,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: SizedBox(
+                                        height: 90,
+                                        child: PlacePhoto(place: place),
+                                      ),
+                                    ),
+                                    if (demo != null)
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: _SaveHeart(place: place),
+                                      ),
+                                  ],
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(place.name, style: AppTextStyles.label),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(place.name, style: AppTextStyles.label),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -263,6 +330,185 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             AppBottomNav(currentIndex: demo == null ? 2 : 0),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void _openPlace(BuildContext context, Place place, {bool canManage = false}) {
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => PlaceDetailsScreen(place: place, canManage: canManage),
+    ),
+  );
+}
+
+// Saves a place from someone else's profile to the user's own picks
+class _SaveHeart extends StatelessWidget {
+  final Place place;
+
+  const _SaveHeart({required this.place});
+
+  Future<void> _toggle(BuildContext context, bool saved) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final savedPicks = context.read<SavedPicksProvider>();
+    try {
+      if (saved) {
+        await savedPicks.remove(place.id);
+      } else {
+        if (savedPicks.loadFailed) await savedPicks.reload();
+        await savedPicks.addAll([place]);
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            saved
+                ? '${place.name} removed from your profile.'
+                : '${place.name} added to your profile.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not update your profile. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final savedPicks = context.watch<SavedPicksProvider>();
+    final saved = savedPicks.places.any((pick) => pick.id == place.id);
+    final busy = savedPicks.isLoading || savedPicks.isSaving;
+    return Material(
+      color: Colors.black45,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: busy ? null : () => _toggle(context, saved),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(
+            saved ? Icons.favorite : Icons.favorite_border,
+            size: 18,
+            color: Colors.white,
+            semanticLabel: saved ? 'Remove ${place.name}' : 'Save ${place.name}',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FriendButton extends StatelessWidget {
+  final PublicProfile profile;
+
+  const _FriendButton({required this.profile});
+
+  Future<void> _toggle(BuildContext context, bool isFriend) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final friends = context.read<FriendsProvider>();
+    if (isFriend) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Remove ${profile.firstName} from your friends?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    try {
+      if (isFriend) {
+        await friends.remove(profile);
+      } else {
+        await friends.add(profile);
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            isFriend
+                ? '${profile.firstName} removed from your friends.'
+                : 'You and ${profile.firstName} are now friends.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not update friends. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final friends = context.watch<FriendsProvider>();
+    if (friends.loadFailed) {
+      return TextButton(
+        onPressed: friends.reload,
+        child: const Text('Could not load friends. Retry'),
+      );
+    }
+    final isFriend = friends.isFriend(profile.id);
+    final busy = friends.isLoading || friends.isSaving;
+    return isFriend
+        ? OutlinedButton.icon(
+            onPressed: busy ? null : () => _toggle(context, true),
+            icon: const Icon(Icons.check),
+            label: const Text('Friends'),
+          )
+        : FilledButton.icon(
+            onPressed: busy ? null : () => _toggle(context, false),
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('Add friend'),
+          );
+  }
+}
+
+class _FriendAvatar extends StatelessWidget {
+  final PublicProfile profile;
+
+  const _FriendAvatar({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ProfileScreen(publicProfileId: profile.id),
+        ),
+      ),
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: Color(profile.avatarColor),
+              foregroundColor: Colors.white,
+              child: Text(profile.initials, style: AppTextStyles.label),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              profile.firstName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.small,
+            ),
           ],
         ),
       ),
@@ -369,6 +615,7 @@ class _SavedSpotsScreen extends StatelessWidget {
                   Card(
                     margin: const EdgeInsets.only(bottom: AppSpacing.small),
                     child: ListTile(
+                      onTap: () => _openPlace(context, place),
                       leading: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: SizedBox(
