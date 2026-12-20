@@ -9,17 +9,95 @@ import '../providers/auth_provider.dart';
 import '../providers/crew_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
+import '../widgets/crew_code_sheet.dart';
+import '../widgets/crew_name_dialog.dart';
 import '../widgets/place_photo.dart';
 import 'pick_spots_screen.dart';
 
-enum CrewAction { invite, rename, delete }
-
-class CrewDetailsScreen extends StatelessWidget {
+class CrewDetailsScreen extends StatefulWidget {
   final String crewId;
 
   const CrewDetailsScreen({super.key, required this.crewId});
 
-  Future<void> _openVote(BuildContext context, Crew crew) async {
+  @override
+  State<CrewDetailsScreen> createState() => _CrewDetailsScreenState();
+}
+
+class _CrewDetailsScreenState extends State<CrewDetailsScreen> {
+  bool _working = false;
+
+  void _message(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> _updateCrew(
+    Future<void> Function() update, {
+    required String success,
+    required String failure,
+  }) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await update();
+      _message(success);
+    } catch (_) {
+      _message(failure);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _rename(Crew crew) async {
+    final provider = context.read<CrewProvider>();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => CrewNameDialog(store: provider, crew: crew),
+    );
+    if (name == null || name == crew.name || !mounted) return;
+    await _updateCrew(
+      () => provider.rename(crew, name),
+      success: 'Crew renamed.',
+      failure: 'Could not rename the crew. Please try again.',
+    );
+  }
+
+  Future<void> _delete(Crew crew) async {
+    final provider = context.read<CrewProvider>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${crew.name}?'),
+        content: const Text(
+          'This removes the crew, its places and its votes for every member.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _updateCrew(
+      () async {
+        await provider.delete(crew);
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.pop(context);
+        }
+      },
+      success: 'Crew deleted.',
+      failure: 'Could not delete the crew. Please try again.',
+    );
+  }
+
+  Future<void> _openVote(Crew crew) async {
     final provider = context.read<CrewProvider>();
     final memberName = context.read<AuthProvider>().user?.displayName;
     final saved = await Navigator.push<bool>(
@@ -31,13 +109,10 @@ class CrewDetailsScreen extends StatelessWidget {
         ),
       ),
     );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Crew vote saved.')));
-    }
+    if (saved == true) _message('Crew vote saved.');
   }
 
-  Widget _actions(BuildContext context, Crew crew, {required bool isOwner}) {
+  Widget _actions(Crew crew, {required bool isOwner}) {
     final hasInvite = crew.inviteCode.isNotEmpty;
     final slots = 2 + (hasInvite ? 1 : 0) + (isOwner ? 2 : 0);
     const gap = AppSpacing.small;
@@ -57,9 +132,9 @@ class CrewDetailsScreen extends StatelessWidget {
               size: Size(side * 2 + gap, side),
               icon: Icons.shuffle,
               label: 'Select your place',
-              onPressed: crew.activeSpotIds.isEmpty
+              onPressed: _working || crew.activeSpotIds.isEmpty
                   ? null
-                  : () => _openVote(context, crew),
+                  : () => _openVote(crew),
             ),
             if (hasInvite) ...[
               const SizedBox(width: gap),
@@ -67,7 +142,9 @@ class CrewDetailsScreen extends StatelessWidget {
                 size: Size.square(side),
                 icon: Icons.person_add_alt_1_outlined,
                 label: 'Invite',
-                onPressed: () => Navigator.pop(context, CrewAction.invite),
+                onPressed: _working
+                    ? null
+                    : () => CrewCodeSheet.show(context, crew),
               ),
             ],
             if (isOwner) ...[
@@ -76,14 +153,14 @@ class CrewDetailsScreen extends StatelessWidget {
                 size: Size.square(side),
                 icon: Icons.edit_outlined,
                 label: 'Rename',
-                onPressed: () => Navigator.pop(context, CrewAction.rename),
+                onPressed: _working ? null : () => _rename(crew),
               ),
               const SizedBox(width: gap),
               _CrewActionButton(
                 size: Size.square(side),
                 icon: Icons.delete_outline,
                 label: 'Delete',
-                onPressed: () => Navigator.pop(context, CrewAction.delete),
+                onPressed: _working ? null : () => _delete(crew),
               ),
             ],
           ],
@@ -95,7 +172,7 @@ class CrewDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CrewProvider>();
-    final crew = provider.findCrew(crewId);
+    final crew = provider.findCrew(widget.crewId);
     if (provider.isLoading || provider.loadFailed || crew == null) {
       return _UnavailableCrew(provider: provider);
     }
@@ -110,7 +187,7 @@ class CrewDetailsScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.small),
           _CrewResults(crew: crew),
           const SizedBox(height: AppSpacing.medium),
-          _actions(context, crew, isOwner: crew.ownerId == provider.userId),
+          _actions(crew, isOwner: crew.ownerId == provider.userId),
           const SizedBox(height: AppSpacing.medium),
           const Text('Member selections', style: AppTextStyles.label),
           for (final entry in crew.memberIds.indexed)

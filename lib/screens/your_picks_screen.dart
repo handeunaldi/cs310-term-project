@@ -65,12 +65,7 @@ class _YourPicksScreenState extends State<YourPicksScreen> {
   void _shareWithCrew(List<Place> picks) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => CrewsScreen(
-          spotsToShare: picks,
-          returnToExploreAfterSharing: _isRound,
-        ),
-      ),
+      MaterialPageRoute<void>(builder: (_) => CrewsScreen(spotsToShare: picks)),
     );
   }
 

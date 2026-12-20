@@ -12,6 +12,18 @@ class CrewCodeSheet extends StatefulWidget {
 
   const CrewCodeSheet({super.key, required this.crew, required this.isNew});
 
+  static Future<void> show(
+    BuildContext context,
+    Crew crew, {
+    bool isNew = false,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => CrewCodeSheet(crew: crew, isNew: isNew),
+  );
+
   @override
   State<CrewCodeSheet> createState() => _CrewCodeSheetState();
 }

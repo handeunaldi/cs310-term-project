@@ -7,20 +7,15 @@ import '../models/place.dart';
 import '../providers/auth_provider.dart';
 import '../providers/crew_provider.dart';
 import '../theme/app_spacing.dart';
-import '../theme/text_styles.dart';
 import '../widgets/crew_code_sheet.dart';
 import '../widgets/crew_list_tile.dart';
+import '../widgets/crew_name_dialog.dart';
 import 'crew_details_screen.dart';
 
 class CrewsScreen extends StatefulWidget {
   final List<Place> spotsToShare;
-  final bool returnToExploreAfterSharing;
 
-  const CrewsScreen({
-    super.key,
-    this.spotsToShare = const [],
-    this.returnToExploreAfterSharing = false,
-  });
+  const CrewsScreen({super.key, this.spotsToShare = const []});
 
   @override
   State<CrewsScreen> createState() => _CrewsScreenState();
@@ -36,22 +31,6 @@ class _CrewsScreenState extends State<CrewsScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
-  }
-
-  void _finishSharing() {
-    if (!widget.returnToExploreAfterSharing) {
-      setState(() => _shared = true);
-      return;
-    }
-
-    final navigator = Navigator.of(context);
-    var foundExplore = false;
-    navigator.popUntil((route) {
-      foundExplore = route.settings.name == '/explore';
-      return foundExplore || route.isFirst;
-    });
-    if (!foundExplore) navigator.pushNamed('/explore');
-    navigator.pushNamed('/crews');
   }
 
   Future<void> _run(Future<void> Function() work, String onError) async {
@@ -70,7 +49,7 @@ class _CrewsScreenState extends State<CrewsScreen> {
     final provider = context.read<CrewProvider>();
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _CrewNameDialog(store: provider),
+      builder: (_) => CrewNameDialog(store: provider),
     );
     if (name == null || !mounted) return;
     await _run(() async {
@@ -81,20 +60,10 @@ class _CrewsScreenState extends State<CrewsScreen> {
         context.read<AuthProvider>().user?.displayName,
       );
       if (!mounted) return;
+      if (sharing) setState(() => _shared = true);
       _message(sharing ? 'Crew created and places added.' : 'Crew created.');
-      await _showCode(crew, isNew: true);
-      if (sharing && mounted) _finishSharing();
+      await CrewCodeSheet.show(context, crew, isNew: true);
     }, 'Could not create your crew. Please try again.');
-  }
-
-  Future<void> _showCode(Crew crew, {bool isNew = false}) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => CrewCodeSheet(crew: crew, isNew: isNew),
-    );
   }
 
   Future<void> _joinCrew() async {
@@ -136,69 +105,15 @@ class _CrewsScreenState extends State<CrewsScreen> {
         context.read<AuthProvider>().user?.displayName,
       );
       if (!mounted) return;
+      setState(() => _shared = true);
       _message('Places added to ${crew.name}.');
-      _finishSharing();
     }, 'Could not add places. Please try again.');
   }
 
-  Future<void> _rename(Crew crew) async {
-    final provider = context.read<CrewProvider>();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _CrewNameDialog(store: provider, crew: crew),
-    );
-    if (name == null || name == crew.name || !mounted) return;
-    await _run(() async {
-      await provider.rename(crew, name);
-      _message('Crew renamed.');
-    }, 'Could not rename the crew. Please try again.');
-  }
-
-  Future<void> _delete(Crew crew) async {
-    final provider = context.read<CrewProvider>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Delete ${crew.name}?'),
-        content: const Text(
-          'This removes the crew, its places and its votes for every member.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    await _run(() async {
-      await provider.delete(crew);
-      _message('Crew deleted.');
-    }, 'Could not delete the crew. Please try again.');
-  }
-
-  Future<void> _openCrew(Crew crew) async {
-    final action = await Navigator.push<CrewAction>(
-      context,
-      MaterialPageRoute(builder: (_) => CrewDetailsScreen(crewId: crew.id)),
-    );
-    if (!mounted || action == null) return;
-    final current = context.read<CrewProvider>().findCrew(crew.id);
-    if (current == null) return;
-    switch (action) {
-      case CrewAction.invite:
-        await _showCode(current);
-      case CrewAction.rename:
-        await _rename(current);
-      case CrewAction.delete:
-        await _delete(current);
-    }
-  }
+  void _openCrew(Crew crew) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => CrewDetailsScreen(crewId: crew.id)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -346,78 +261,6 @@ class _JoinCrewDialogState extends State<_JoinCrewDialog> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CrewNameDialog extends StatefulWidget {
-  final CrewProvider store;
-
-  final Crew? crew;
-
-  const _CrewNameDialog({required this.store, this.crew});
-
-  @override
-  State<_CrewNameDialog> createState() => _CrewNameDialogState();
-}
-
-class _CrewNameDialogState extends State<_CrewNameDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final _nameController = TextEditingController(text: widget.crew?.name);
-
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.pop(context, _nameController.text.trim());
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text(widget.crew == null ? 'Name your crew' : 'Rename crew'),
-      content: Form(
-        key: _formKey,
-        child: TextFormField(
-          controller: _nameController,
-          autofocus: true,
-          maxLength: 40,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _submit(),
-          style: AppTextStyles.body,
-          decoration: const InputDecoration(
-            labelText: 'Crew name',
-            border: OutlineInputBorder(),
-          ),
-          validator: (value) {
-            final name = value?.trim() ?? '';
-            if (name.isEmpty) {
-              return 'Enter a crew name.';
-            }
-            if (widget.store.hasName(name, excluding: widget.crew?.id)) {
-              return 'You already have a crew with this name.';
-            }
-            return null;
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(widget.crew == null ? 'Get code' : 'Save'),
-        ),
-      ],
     );
   }
 }
