@@ -10,6 +10,7 @@ import '../providers/crew_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/crew_code_sheet.dart';
+import '../widgets/crew_icons.dart';
 import '../widgets/crew_name_dialog.dart';
 import '../widgets/place_photo.dart';
 import 'pick_spots_screen.dart';
@@ -188,6 +189,11 @@ class _CrewDetailsScreenState extends State<CrewDetailsScreen> {
           _CrewResults(crew: crew),
           const SizedBox(height: AppSpacing.medium),
           _actions(crew, isOwner: crew.ownerId == provider.userId),
+          const SizedBox(height: AppSpacing.medium),
+          const Text('Crew icon', style: AppTextStyles.label),
+          const Text('Only you see the icon you choose.'),
+          const SizedBox(height: AppSpacing.small),
+          CrewIconPicker(crewId: crew.id),
           const SizedBox(height: AppSpacing.medium),
           const Text('Member selections', style: AppTextStyles.label),
           for (final entry in crew.memberIds.indexed)

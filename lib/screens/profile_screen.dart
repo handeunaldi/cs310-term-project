@@ -15,9 +15,12 @@ import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/crew_list_tile.dart';
-import '../widgets/place_photo.dart';
 import '../widgets/saved_place_action.dart';
+import '../widgets/saved_spots_grid.dart';
 import 'place_details_screen.dart';
+
+// Height of one crew row, used to show three crews at a time
+const double _crewRowHeight = 80;
 
 class ProfileScreen extends StatelessWidget {
   final String? publicProfileId;
@@ -88,7 +91,6 @@ class ProfileScreen extends StatelessWidget {
         demo?.savedSpots ?? savedPicks?.places ?? const <Place>[];
     final crewProvider = demo == null ? context.watch<CrewProvider>() : null;
     final visibleCrews = crewProvider?.crews ?? const <Crew>[];
-    final savedPreview = savedSpots.take(3).toList();
     final friends = context.watch<FriendsProvider>();
     final friendProfiles = demo == null
         ? explore.profiles
@@ -215,12 +217,21 @@ class ProfileScreen extends StatelessWidget {
                         child: const Text('Could not load crews. Retry'),
                       )
                     else if (visibleCrews.isEmpty)
-                      const Text('No crews yet.'),
-                    for (final (index, crew) in visibleCrews.indexed)
-                      CrewListTile(
-                        crew: crew,
-                        index: index,
-                        onTap: () => Navigator.pushNamed(context, '/crews'),
+                      const Text('No crews yet.')
+                    else
+                      // The area stays the same size, other crews scroll inside
+                      SizedBox(
+                        height: visibleCrews.length < 3
+                            ? _crewRowHeight * visibleCrews.length
+                            : _crewRowHeight * 3,
+                        child: ListView.builder(
+                          itemCount: visibleCrews.length,
+                          itemBuilder: (context, index) => CrewListTile(
+                            crew: visibleCrews[index],
+                            index: index,
+                            onTap: () => Navigator.pushNamed(context, '/crews'),
+                          ),
+                        ),
                       ),
                   ],
                   if (demo == null) ...[
@@ -252,28 +263,8 @@ class ProfileScreen extends StatelessWidget {
                       ),
                   ],
                   const SizedBox(height: AppSpacing.medium),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Saved', style: AppTextStyles.label),
-                      TextButton(
-                        onPressed: () {
-                          if (demo == null) {
-                            Navigator.pushNamed(context, '/picks');
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    _SavedSpotsScreen(profileId: demo.id),
-                              ),
-                            );
-                          }
-                        },
-                        child: const Text('See all'),
-                      ),
-                    ],
-                  ),
+                  const Text('Saved', style: AppTextStyles.label),
+                  const SizedBox(height: AppSpacing.small),
                   if (savedPicks?.isLoading ?? false)
                     const LinearProgressIndicator()
                   else if (savedPicks?.loadFailed ?? false)
@@ -283,48 +274,33 @@ class ProfileScreen extends StatelessWidget {
                     )
                   else if (savedSpots.isEmpty)
                     const Text('No saved places yet.'),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (index, place) in savedPreview.indexed) ...[
-                        if (index > 0) const SizedBox(width: AppSpacing.small),
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _openPlace(
-                              context,
-                              place,
-                              canManage: demo == null,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Stack(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: SizedBox(
-                                        height: 90,
-                                        child: PlacePhoto(place: place),
-                                      ),
-                                    ),
-                                    if (demo != null)
-                                      Positioned(
-                                        top: 4,
-                                        right: 4,
-                                        child: _SaveHeart(place: place),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(place.name, style: AppTextStyles.label),
-                              ],
-                            ),
+                  // Uses the photo grid Tuna wrote for Explore
+                  if (savedSpots.isNotEmpty)
+                    SavedSpotsGrid(
+                      itemCount: savedSpots.length,
+                      itemBuilder: (index) {
+                        final place = savedSpots[index];
+                        final tile = SavedSpotTile(
+                          place: place,
+                          onTap: () => _openPlace(
+                            context,
+                            place,
+                            canManage: demo == null,
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
+                        );
+                        if (demo == null) return tile;
+                        return Stack(
+                          children: [
+                            tile,
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: _SaveHeart(place: place),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   const SizedBox(height: AppSpacing.large),
                 ],
               ),
@@ -515,74 +491,6 @@ class _StatItem extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SavedSpotsScreen extends StatelessWidget {
-  final String profileId;
-
-  const _SavedSpotsScreen({required this.profileId});
-
-  Widget _heartButton(BuildContext context, Place place) {
-    final savedPicks = context.watch<SavedPicksProvider>();
-    final saved = savedPicks.places.any((pick) => pick.id == place.id);
-    return IconButton(
-      tooltip: saved ? 'Remove ${place.name}' : 'Save ${place.name}',
-      icon: Icon(
-        saved ? Icons.favorite : Icons.favorite_border,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      onPressed: savedPicks.isLoading || savedPicks.isSaving
-          ? null
-          : () => toggleSavedPlace(context, place, saved: saved),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final feed = context.watch<ExploreProvider>();
-    final profile = feed.profiles
-        .where((entry) => entry.id == profileId)
-        .firstOrNull;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Saved spots')),
-      body: feed.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : feed.loadFailed
-          ? Center(
-              child: TextButton(
-                onPressed: feed.reload,
-                child: const Text('Could not load saved spots. Retry'),
-              ),
-            )
-          : profile == null || profile.savedSpots.isEmpty
-          ? const Center(child: Text('No saved places yet.'))
-          : ListView(
-              padding: const EdgeInsets.all(AppSpacing.medium),
-              children: [
-                Text(profile.name, style: AppTextStyles.appTitle),
-                const SizedBox(height: AppSpacing.small),
-                for (final place in profile.savedSpots)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.small),
-                    child: ListTile(
-                      onTap: () => _openPlace(context, place),
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: PlacePhoto(place: place),
-                        ),
-                      ),
-                      title: Text(place.name, style: AppTextStyles.label),
-                      subtitle: Text(place.area),
-                      trailing: _heartButton(context, place),
-                    ),
-                  ),
-              ],
-            ),
     );
   }
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/crew.dart';
+import '../providers/crew_icon_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
+import 'crew_icons.dart';
 
 class CrewListTile extends StatelessWidget {
   final Crew crew;
@@ -21,6 +24,7 @@ class CrewListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final icon = crewIcons[context.watch<CrewIconProvider>().iconFor(crew.id)];
     final accent = index.isEven
         ? const Color(0xFFE8AD48)
         : const Color(0xFF60A982);
@@ -41,10 +45,12 @@ class CrewListTile extends StatelessWidget {
           color: tileColor,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(
-          crew.letter,
-          style: AppTextStyles.label.copyWith(color: colors.onSurface),
-        ),
+        child: icon == null
+            ? Text(
+                crew.letter,
+                style: AppTextStyles.label.copyWith(color: colors.onSurface),
+              )
+            : Icon(icon, color: colors.onSurface),
       ),
       title: Text(crew.name, style: AppTextStyles.label),
       subtitle: Text(crew.summary, style: AppTextStyles.small),

@@ -27,7 +27,7 @@ Users search for a kind of place, swipe through the matching venues and narrow t
 | Swipe selection | Pick Your Spots shows one venue per card. Swiping right or the heart button likes it, swiping left or the cross button skips it. |
 | Elimination rounds | Liked places go on to the next round until one place is left. **Done** keeps the current places at any time. |
 | Saved places | Your Picks saves the chosen places to the user's profile. A saved place can be opened, removed or shared with a crew. |
-| Crews | Create, join with a five-digit code, rename and delete crews. Members add places to a crew and vote in a crew round. |
+| Crews | Create, join with a five-digit code, rename and delete crews. Members add places to a crew and vote in a crew round. Each member can choose an icon for a crew, saved on their own device. |
 | Explore | Search for people by name or username, open their profiles and save the places they saved. |
 | Friends | Add or remove a person as a friend from their profile. Friends are listed on the user's own profile. |
 | Theme | System, light or dark theme, restored when the app is reopened. |

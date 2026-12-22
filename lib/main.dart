@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'providers/crew_icon_provider.dart';
 import 'providers/crew_provider.dart';
 import 'providers/explore_provider.dart';
 import 'providers/friends_provider.dart';
@@ -19,6 +20,7 @@ import 'screens/pick_spots_screen.dart';
 import 'screens/your_picks_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/auth_service.dart';
+import 'services/crew_icon_preferences.dart';
 import 'services/crew_service.dart';
 import 'services/explore_service.dart';
 import 'services/firebase_setup.dart';
@@ -121,6 +123,9 @@ class PlacesToGoApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(
           create: (_) => CrewProvider(CrewService(firestore, user.uid)),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CrewIconProvider(CrewIconPreferences(user.uid)),
         ),
         ChangeNotifierProvider(
           create: (_) =>
