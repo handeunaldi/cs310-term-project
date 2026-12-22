@@ -17,6 +17,7 @@ import '../widgets/app_bottom_nav.dart';
 import '../widgets/crew_list_tile.dart';
 import '../widgets/saved_place_action.dart';
 import '../widgets/saved_spots_grid.dart';
+import 'crew_details_screen.dart';
 import 'place_details_screen.dart';
 
 // Height of one crew row, used to show three crews at a time
@@ -207,7 +208,22 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.large),
                   if (crewProvider != null) ...[
-                    const Text('Crews', style: AppTextStyles.label),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Crews', style: AppTextStyles.label),
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: colors.primary,
+                          child: IconButton(
+                            tooltip: 'Create or join a crew',
+                            icon: Icon(Icons.add, color: colors.onPrimary),
+                            onPressed: () =>
+                                Navigator.pushNamed(context, '/crews'),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: AppSpacing.small),
                     if (crewProvider.isLoading)
                       const LinearProgressIndicator()
@@ -229,7 +245,14 @@ class ProfileScreen extends StatelessWidget {
                           itemBuilder: (context, index) => CrewListTile(
                             crew: visibleCrews[index],
                             index: index,
-                            onTap: () => Navigator.pushNamed(context, '/crews'),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (context) => CrewDetailsScreen(
+                                  crewId: visibleCrews[index].id,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
