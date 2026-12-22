@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/place.dart';
-import '../models/public_profile.dart';
 import '../theme/text_styles.dart';
 import 'place_photo.dart';
 
-// Photo grid used for saved places on Explore and Profile.
-// Tuna Genç wrote this layout for explore_screen.dart. We copied it here so
-// Profile can use it too, and changed how the last group is placed.
+// Photo grid for the saved places on Profile.
+// Copied from the layout Tuna Genç wrote in explore_screen.dart. We only
+// changed how the last group is placed.
 class SavedSpotsGrid extends StatelessWidget {
   final int itemCount;
   final Widget Function(int index) itemBuilder;
@@ -91,28 +90,17 @@ class SavedSpotsGrid extends StatelessWidget {
 }
 
 // Photo tile with the place name, also copied from Tuna's Explore code.
-// Shows who saved the place when a profile is given.
+// We left out the label that shows who saved the place.
 class SavedSpotTile extends StatelessWidget {
-  final PublicProfile? profile;
   final Place place;
   final VoidCallback onTap;
 
-  const SavedSpotTile({
-    super.key,
-    this.profile,
-    required this.place,
-    required this.onTap,
-  });
+  const SavedSpotTile({super.key, required this.place, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final owner = profile;
-
     return Semantics(
-      label: owner == null
-          ? place.name
-          : '${place.name}, saved by ${owner.name}',
+      label: place.name,
       button: true,
       onTap: onTap,
       excludeSemantics: true,
@@ -149,44 +137,6 @@ class SavedSpotTile extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
-                    if (owner != null) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(3, 3, 6, 3),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              radius: 9,
-                              backgroundColor: Color(owner.avatarColor),
-                              foregroundColor: Colors.white,
-                              child: Text(
-                                owner.initials,
-                                style: const TextStyle(
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                owner.firstName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.label.copyWith(
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

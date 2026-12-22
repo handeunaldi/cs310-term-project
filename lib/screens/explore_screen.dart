@@ -3,10 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../models/public_profile.dart';
 import '../providers/explore_provider.dart';
+import '../models/place.dart';
 import '../theme/app_spacing.dart';
 import '../theme/text_styles.dart';
 import '../widgets/app_bottom_nav.dart';
-import '../widgets/saved_spots_grid.dart';
+import '../widgets/place_photo.dart';
 import 'profile_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -265,16 +266,179 @@ class _SavedSpots extends StatelessWidget {
       return const Text('No saved spots yet.');
     }
 
-    return SavedSpotsGrid(
-      itemCount: spots.length,
-      itemBuilder: (index) {
-        final entry = spots[index];
-        return SavedSpotTile(
-          profile: entry.profile,
-          place: entry.place,
-          onTap: () => onProfileTap(entry.profile),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final tileWidth = (constraints.maxWidth - gap * 2) / 3;
+
+        Widget tile(int index) {
+          final entry = spots[index];
+          return _SavedSpot(
+            profile: entry.profile,
+            place: entry.place,
+            onTap: () => onProfileTap(entry.profile),
+          );
+        }
+
+        Widget stack(int top, int bottom) {
+          return Expanded(
+            child: Column(
+              children: [
+                Expanded(child: tile(top)),
+                const SizedBox(height: gap),
+                Expanded(child: tile(bottom)),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          children: [
+            for (var start = 0; start < spots.length; start += 5) ...[
+              if (start > 0) const SizedBox(height: gap),
+              if (start + 5 <= spots.length)
+                SizedBox(
+                  height: tileWidth * 2 + gap,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (start.isEven) ...[
+                        Expanded(child: tile(start)),
+                        const SizedBox(width: gap),
+                        stack(start + 1, start + 3),
+                        const SizedBox(width: gap),
+                        stack(start + 2, start + 4),
+                      ] else ...[
+                        stack(start + 1, start + 3),
+                        const SizedBox(width: gap),
+                        stack(start + 2, start + 4),
+                        const SizedBox(width: gap),
+                        Expanded(child: tile(start)),
+                      ],
+                    ],
+                  ),
+                )
+              else
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (var index = start; index < spots.length; index++)
+                        SizedBox.square(
+                          dimension: tileWidth,
+                          child: tile(index),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
         );
       },
+    );
+  }
+}
+
+class _SavedSpot extends StatelessWidget {
+  final PublicProfile profile;
+  final Place place;
+  final VoidCallback onTap;
+
+  const _SavedSpot({
+    required this.profile,
+    required this.place,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Semantics(
+      label: '${place.name}, saved by ${profile.name}',
+      button: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PlacePhoto(place: place),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xDB191815)],
+                  stops: [0.22, 1],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      place.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.label.copyWith(
+                        color: Colors.white,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(3, 3, 6, 3),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 9,
+                            backgroundColor: Color(profile.avatarColor),
+                            foregroundColor: Colors.white,
+                            child: Text(
+                              profile.initials,
+                              style: const TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              profile.firstName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.label.copyWith(fontSize: 10),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(onTap: onTap),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
